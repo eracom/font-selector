@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<!-- font-selector — version : voir const VERSION dans le script (à incrémenter à chaque modification) -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>font-selector</title>
+<style>
+:root{
+  --ink:#111; --mute:#6b6b6b; --line:#8e8e88; --soft:#f3f3f1; --bg:#fafaf8;
+  --grad:linear-gradient(165deg,#a9dcd3 0%,#cfe3cf 45%,#ffcf9f 100%);
+  --accent:#1f4fd8; --ok:#1a7f45; --ko:#c62828; --warn:#b26a00;
+  --r:6px;
+  --f-text:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;   /* sans-serif du système */
+  --f-ui:var(--f-mono);   /* petits éléments (étiquettes, valeurs, états) : monospace du système */
+  --f-title:var(--f-ui);
+  --f-head:var(--f-text);
+  --f-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","DejaVu Sans Mono","Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 var(--f-text);color:var(--ink);background:var(--bg) var(--grad) no-repeat fixed}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;font-family:var(--f-text)}
+a{color:var(--accent)}
+code{background:var(--soft);padding:1px 4px;border-radius:3px;font-size:12.5px;font-family:var(--f-mono)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+
+/* ---------- layout ---------- */
+#app{display:grid;grid-template-columns:310px minmax(0,1fr);height:100vh}
+/* colonne de gauche : titre, menu, réglages, rôles */
+#left{border-right:1px solid var(--line);background:rgba(255,255,255,.45);display:flex;flex-direction:column;min-height:0}
+#left .brand{padding:10px 12px 9px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#left h1{margin:0;color:#000;font-weight:normal;flex:none;line-height:0}
+#version{font-family:var(--f-mono);font-size:10px;color:var(--mute);opacity:.7;margin-left:-4px;align-self:flex-end;padding-bottom:1px}
+#left h1 .logo{height:13px;width:auto;display:block}   /* « font-selector » en tracés (Millimetre vectorisée) */
+#status{flex-basis:100%;font-family:var(--f-title);font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1em}
+#status:empty{display:none}
+#status.ok{color:var(--ok)}
+#status.err{color:var(--ko)}
+nav.tabs{display:flex;gap:3px;flex-basis:100%}
+nav.tabs button{white-space:nowrap;border:1px solid var(--ink);background:#fff;padding:2px 8px;border-radius:var(--r);font-size:12px}
+nav.tabs button:hover{background:var(--soft)}
+nav.tabs button.on{background:var(--ink);color:#fff}
+nav.tabs .count{opacity:.6;margin-left:4px}
+nav.tabs .ico{width:12px;height:12px;vertical-align:-1px}
+#left-comp{display:flex;flex-direction:column;min-height:0;flex:1}
+body:not([data-tab="comp"]) #left-comp{display:none}
+main{overflow:hidden}
+.view{display:none;height:100%;overflow:auto}
+.view.on{display:block}
+#v-comp.on{display:grid;grid-template-columns:minmax(0,1fr) 320px;overflow:hidden}
+
+/* ---------- commun ---------- */
+.btn{font-family:var(--f-text);border:1px solid var(--line);background:#fff;padding:6px 11px;border-radius:var(--r);white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.primary:hover{background:#333}
+.btn.small{padding:3px 8px;font-size:12px}
+.btn.danger{color:var(--ko)}
+.btn.icon{padding:2px 7px;font-size:12px;line-height:1.3}
+.ico{width:14px;height:14px;display:inline-block;vertical-align:-2px}
+.btn.icon .ico{width:13px;height:13px}
+.btn:disabled{opacity:.35;cursor:default}
+.lab{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.help{color:var(--mute);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;font-size:12.5px;font-family:var(--f-text)}
+.chip:hover{border-color:var(--ink)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip:disabled{opacity:.35;cursor:default}
+.tag{display:inline-block;font-family:var(--f-ui);font-size:10.5px;padding:0 5px;border-radius:8px;background:var(--soft);color:var(--mute);line-height:1.6;white-space:nowrap}
+.tag.lib{background:#e3f3e9;color:var(--ok)}
+.tag.role{background:var(--ink);color:#fff}
+.tag.err{background:#fbe5e5;color:var(--ko)}
+
+/* ---------- colonne rôles ---------- */
+aside{background:rgba(255,255,255,.45);display:flex;flex-direction:column;min-height:0}
+#cat-col{border-left:1px solid var(--line)}
+.colhead{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.colhead h2{font-family:var(--f-head);font-weight:600;font-size:16px;margin:0;flex:1}
+#roles{overflow:auto;flex:1;padding:8px}
+.role{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
+.role.on{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.role .rh{display:flex;align-items:center;gap:5px;padding:7px 8px 3px;cursor:pointer}
+.role .rh input.rn{flex:1;min-width:0;border:1px solid transparent;background:transparent;padding:2px 4px;border-radius:4px;font-family:var(--f-head);font-size:14px;font-weight:600}
+.role .rh input.rn:hover{border-color:var(--line)}
+.role .rf{padding:0 12px 4px;font-size:13px;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;cursor:pointer}
+.role .rf b{font-weight:normal;font-synthesis:none;font-size:15px;font-family:var(--f-text)}   /* fonte réelle posée en style="" */
+.role .rf .none{color:var(--mute);font-style:italic}
+.role .rs{display:grid;grid-template-columns:62px 1fr 44px;gap:4px 6px;align-items:center;padding:4px 12px 8px;font-size:12px}
+.role .rs input[type=range]{width:100%;margin:0}
+.role .rs .v{font-family:var(--f-ui);font-variant-numeric:tabular-nums;text-align:right;font-size:11.5px}
+.role .rs select{padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:#fff;font-size:12px;width:100%;grid-column:2 / 4}
+.role details{border-top:1px solid var(--soft)}
+.role summary{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:5px 12px;cursor:pointer;list-style:none}
+.role summary::before{content:"▸ "}
+.role details[open] summary::before{content:"▾ "}
+.role .lock.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.role .seg{display:flex;grid-column:2 / 4;gap:3px}
+.role .seg button{flex:1;border:1px solid var(--line);background:#fff;border-radius:4px;font-size:11px;padding:1px 0}
+.role .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.role .rs .reset{grid-column:2 / 4;justify-self:start;margin-top:2px}
+.role .perso{font-size:11.5px;color:var(--warn);padding:0 12px 8px;display:flex;gap:6px;align-items:center}
+.addrole{padding:8px;border-top:1px solid var(--line)}
+.addrole .chips{margin-top:6px}
+
+/* ---------- aperçu ---------- */
+#center{display:flex;flex-direction:column;min-width:0;min-height:0}
+.reglages{padding:9px 12px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:7px;font-size:12.5px}
+.reglages .ligne{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.reglages label{display:flex;align-items:center;gap:5px}
+.reglages select{padding:3px 6px;border:1px solid var(--line);border-radius:var(--r);background:#fff;font-size:12.5px;flex:1;min-width:0}
+.reglages label.grow{flex:1;min-width:0}
+.reglages input[type=color]{width:26px;height:20px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+.reglages input[type=range]{width:70px}
+.reglages .v{font-family:var(--f-ui);font-size:11.5px}
+.reglages .btns{display:flex;gap:4px;flex-wrap:wrap}
+#stage{overflow:auto;flex:1;padding:22px}
+.planche{border-radius:var(--r);box-shadow:0 2px 14px rgba(0,0,0,.08);padding:40px 48px 48px;min-height:200px}
+/* ligatures forcées : les navigateurs les coupent dès que letter-spacing n'est pas nul */
+.rb .tx{white-space:pre-wrap;overflow-wrap:break-word;outline:none;border-radius:2px;font-synthesis:none;font-kerning:normal;font-variant-ligatures:common-ligatures contextual;font-feature-settings:"liga" 1,"clig" 1,"calt" 1}
+.rb .tx:hover{box-shadow:0 0 0 1px rgba(127,127,127,.35)}
+.rb .tx:focus{box-shadow:0 0 0 1.5px var(--accent)}
+.rb .ph{font-family:var(--f-ui);font-size:13px;opacity:.45;padding:8px 0;border:1px dashed currentColor;border-radius:4px;text-align:center}
+
+/* ---------- mode focus : l'interface est masquée mais garde sa place (mise en page inchangée) ---------- */
+body.focus #left, body.focus #cat-col{visibility:hidden}
+body.focus #left, body.focus #cat-col{border-color:transparent;background:transparent}
+body.focus .rb .tx:hover, body.focus .rb .tx:focus{box-shadow:none}
+/* bouton Focus : en haut de la colonne de droite, toujours visible et au même endroit */
+.focusbar{display:flex;justify-content:flex-end;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line)}
+body.focus .focusbar{border-color:transparent}
+body.focus #b-focus, body.focus #b-rand2{visibility:visible}
+
+/* ---------- retour « favori enregistré » ---------- */
+#b-save.ok{background:var(--ok);border-color:var(--ok);color:#fff;transition:background .2s}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:100;
+  display:flex;align-items:center;gap:10px;max-width:min(640px,calc(100% - 40px));padding:11px 14px 11px 16px;border-radius:10px;
+  background:var(--ink);color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast .ico{flex:none;color:#ff8a80}
+#toast .btn{background:transparent;color:#fff;border-color:#666;flex:none}
+#toast .btn:hover{border-color:#fff}
+
+/* ---------- catalogue ---------- */
+.sources{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.sources .src{display:flex;align-items:center;gap:4px}
+.sources label{display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0}
+.sources .aide{border:0;background:none;padding:2px;color:var(--mute);line-height:0;cursor:pointer}
+.sources .aide:hover{color:var(--ink)}
+.sources .aide .ico{width:14px;height:14px}
+#aide{max-width:540px;width:calc(100% - 40px);border:1px solid var(--line);border-radius:10px;padding:22px 26px 18px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.2)}
+#aide::backdrop{background:rgba(0,0,0,.25)}
+#aide h3{margin:0 0 10px;font-size:17px;font-weight:600}
+#aide .fermer{position:absolute;top:12px;right:12px}
+#aide ol,#aide ul{padding-left:20px;margin:6px 0}
+#aide code{font-size:12px}
+.sources label span{margin-left:auto;font-family:var(--f-ui);font-size:11px;color:var(--mute)}
+.sources label.off{color:var(--mute);cursor:default}
+.filters{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
+.filters input[type=search],.filters select{width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+.filters .n{font-size:12px;color:var(--mute)}
+#catlist{list-style:none;margin:0;padding:4px;overflow:auto;flex:1}
+#catlist li{padding:6px 8px 5px;border-radius:var(--r);cursor:pointer;border:1px solid transparent}
+#catlist li:hover{background:#fff;border-color:var(--line)}
+#catlist li.cur{background:#fff;border-color:var(--ink)}
+#catlist li.inactif{cursor:not-allowed;background:#fbe9e7;border-color:transparent}
+#catlist li.inactif .smp,#catlist li.inactif .t{color:#a3a3a3}
+#catlist li.inactif:hover{background:#f8dcd8;border-color:transparent}
+#catlist li.inactif .tag{opacity:.55}
+#catlist li .t{display:flex;align-items:baseline;gap:4px;font-size:12px;color:var(--mute)}
+#catlist li .t .sp{flex:1}
+#catlist li .smp{font-size:23px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-synthesis:none;font-feature-settings:"liga" 1,"clig" 1,"calt" 1}
+#catlist li.grp{cursor:default;font-family:var(--f-head);font-size:13px;font-weight:600;padding:12px 8px 2px;border:0;background:none;color:var(--mute)}
+.keys{padding:6px 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--mute)}
+.vide{padding:24px 16px;color:var(--mute);font-size:13px}
+
+/* ---------- favoris & pages ---------- */
+.page{max-width:1180px;margin:0 auto;padding:26px 28px 80px}
+.page h2{font-family:var(--f-head);font-weight:600;font-size:20px;margin:0 0 4px}
+.page h3{font-family:var(--f-head);font-weight:600;font-size:15px;margin:26px 0 8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+#favgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:16px}
+.fav{background:#fff;border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden}
+.fav .mini{height:200px;overflow:hidden;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+.fav .mini .planche{border-radius:0;box-shadow:none;transform:scale(.45);transform-origin:0 0;width:222.2%;min-height:444px;pointer-events:none}
+.fav .fb{padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.fav input.fn{border:1px solid transparent;padding:3px 5px;border-radius:4px;font-family:var(--f-head);font-size:15px;font-weight:600;width:100%}
+.fav input.fn:hover{border-color:var(--line)}
+.fav .fl{font-size:12.5px;line-height:1.5}
+.fav .fl span{color:var(--mute)}
+.fav textarea{width:100%;min-height:54px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);resize:vertical;font-size:13px}
+.fav .acts{display:flex;gap:6px;flex-wrap:wrap}
+.fav .date{font-family:var(--f-title);font-size:11px;color:var(--mute);margin-left:auto;align-self:center}
+.empty{padding:60px;text-align:center;color:var(--mute)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label.f{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+label.f input{display:block;width:100%;max-width:360px;margin-top:4px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r);text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px}
+pre.txt{background:var(--soft);padding:10px 12px;border-radius:var(--r);font-family:var(--f-mono);font-size:12px;white-space:pre-wrap;margin:8px 0;max-height:340px;overflow:auto}
+
+/* ---------- impression ---------- */
+#print{display:none}
+@media print{
+  @page{size:A4;margin:14mm 14mm}
+  body{background:#fff}
+  #app{display:none!important}
+  #print{display:block}
+}
+.sheet{font-family:var(--f-text);color:#000;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet:last-child{break-after:auto;page-break-after:auto}
+.sheet h1{font-family:var(--f-head);font-weight:600;font-size:20pt;margin:0 0 4pt;padding-bottom:3pt;border-bottom:1.2pt solid #000}
+.sheet .meta{font-size:9pt;color:#444;margin-bottom:10pt}
+.sheet .planche{box-shadow:none;border:.6pt solid #999;border-radius:0;padding:24pt 26pt;min-height:0}
+.sheet .rb .tx:hover{box-shadow:none}
+.sheet table{border-collapse:collapse;width:100%;margin-top:10pt;font-size:9.5pt}
+.sheet td,.sheet th{border-bottom:.6pt solid #999;padding:3pt 5pt;text-align:left}
+.sheet th{font-size:7pt;text-transform:uppercase;letter-spacing:.05em;color:#555}
+.sheet .note{margin-top:10pt;font-size:10.5pt;white-space:pre-wrap;border:.6pt solid #999;padding:6pt 8pt;min-height:40pt}
+</style>
+<script>
+/* Les fichiers d'index des fontes appellent ajouterFontes({...}).
+   Format (voir outils/maj-fontes.py) :
+   { source:"Fontes locales", racine:"",            // racine relative au fichier d'index
+     fontes:[ { nom, classement, empattement, licence,
+                styles:[ {nom, poids, italique, fichier, axes?} ] } ] }
+   Une racine peut aussi être une adresse web (https://…/) : cas B. */
+window.SOURCES = [];
+window.ajouterFontes = function(src){
+  // le même index peut être trouvé par deux chemins (index.html dans le dossier de la typothèque) : une seule fois
+  if(window.SOURCES.some(s => s.source === src.source)) return;
+  const script = document.currentScript;
+  const base = script && script.src ? script.src : location.href;
+  try{ src.base = new URL(src.racine || '', base).href; }catch(e){ src.base = src.racine || ''; }
+  window.SOURCES.push(src);
+};
+</script>
+<!-- Cas A : fontes locales (dossier fontes/, index généré par outils/maj-fontes.py) -->
+<script src="fontes/fontes.js"></script>
+<!-- Typothèque : index à la racine de son dossier. Deux emplacements possibles pour index.html :
+     à côté du dossier Eracom_Typotheque_v2_0 (dans TYPE-TOOLS/font-selector), ou dans ce dossier lui-même. -->
+<script src="../Eracom_Typotheque_v2_0/fontes.js"></script>
+<script src="fontes.js"></script>
+<!-- Sources web (index JSON sur GitHub) : voir SOURCES_WEB dans le script -->
+</head>
+<body data-tab="comp">
+<div id="app">
+  <aside id="left">
+    <div class="brand">
+      <h1 title="font-selector"><svg class="logo" viewBox="0 100 6200 710" role="img" aria-label="font-selector"><path fill="currentColor" d="M25 600V500H57L50 450V250Q50 183 91.5 141.5Q133 100 200 100H400V200H200Q178 200 164 210Q150 220 150 250V500H375V600H150V800H50V650L57 600ZM700 810Q554 810 499.5 748.5Q445 687 445 590V510Q445 413 499.5 351.5Q554 290 700 290Q846 290 900.5 351.5Q955 413 955 510V590Q955 687 900.5 748.5Q846 810 700 810ZM700 710Q750 710 781 702.5Q812 695 828 680Q844 665 849.5 642.5Q855 620 855 590V510Q855 480 849.5 457.5Q844 435 828 420Q812 405 781 397.5Q750 390 700 390Q650 390 619 397.5Q588 405 572 420Q556 435 550.5 457.5Q545 480 545 510V590Q545 620 550.5 642.5Q556 665 572 680Q588 695 619 702.5Q650 710 700 710ZM1050 800V300H1140L1145 380Q1152 343 1195 316.5Q1238 290 1330 290Q1442 290 1496 344Q1550 398 1550 510V800H1450V540Q1450 450 1416 420Q1382 390 1300 390Q1251 390 1221.5 399.5Q1192 409 1176 427.5Q1160 446 1155 474.5Q1150 503 1150 540V800ZM1950 700V800H1800Q1725 800 1687.5 762.5Q1650 725 1650 650V310L1670 200H1750V300H1950V400H1750V650Q1750 680 1764 690Q1778 700 1800 700ZM2000 600V500H2200V600ZM2760 650Q2760 725 2697 767.5Q2634 810 2500 810Q2358 810 2304 773.5Q2250 737 2250 670V640H2350V660Q2350 675 2355 684.5Q2360 694 2376 700Q2392 706 2421.5 708Q2451 710 2500 710Q2597 710 2628.5 700Q2660 690 2660 660Q2660 630 2617.5 618.5Q2575 607 2500 600Q2425 593 2375 581Q2325 569 2295 551.5Q2265 534 2252.5 509Q2240 484 2240 450Q2240 375 2303 332.5Q2366 290 2500 290Q2642 290 2696 326.5Q2750 363 2750 430V460H2650V440Q2650 425 2645 415.5Q2640 406 2624 400Q2608 394 2578.5 392Q2549 390 2500 390Q2403 390 2371.5 400Q2340 410 2340 440Q2340 470 2382.5 481.5Q2425 493 2500 500Q2575 507 2625 519Q2675 531 2705 548.5Q2735 566 2747.5 591Q2760 616 2760 650ZM3100 710Q3149 710 3178.5 708Q3208 706 3224 701.5Q3240 697 3245 689Q3250 681 3250 670V650H3350V670Q3350 737 3296 773.5Q3242 810 3100 810Q2966 810 2908 758.5Q2850 707 2850 610V490Q2850 393 2908 341.5Q2966 290 3100 290Q3234 290 3292 341.5Q3350 393 3350 490V600H2950V610Q2950 640 2955 659.5Q2960 679 2976 690Q2992 701 3021.5 705.5Q3051 710 3100 710ZM2950 490V500H3250V490Q3250 460 3245 440.5Q3240 421 3224 410Q3208 399 3178.5 394.5Q3149 390 3100 390Q3051 390 3021.5 394.5Q2992 399 2976 410Q2960 421 2955 440.5Q2950 460 2950 490ZM3450 800V100H3550V800ZM3900 710Q3949 710 3978.5 708Q4008 706 4024 701.5Q4040 697 4045 689Q4050 681 4050 670V650H4150V670Q4150 737 4096 773.5Q4042 810 3900 810Q3766 810 3708 758.5Q3650 707 3650 610V490Q3650 393 3708 341.5Q3766 290 3900 290Q4034 290 4092 341.5Q4150 393 4150 490V600H3750V610Q3750 640 3755 659.5Q3760 679 3776 690Q3792 701 3821.5 705.5Q3851 710 3900 710ZM3750 490V500H4050V490Q4050 460 4045 440.5Q4040 421 4024 410Q4008 399 3978.5 394.5Q3949 390 3900 390Q3851 390 3821.5 394.5Q3792 399 3776 410Q3760 421 3755 440.5Q3750 460 3750 490ZM4750 670Q4750 737 4696 773.5Q4642 810 4500 810Q4366 810 4308 758.5Q4250 707 4250 610V490Q4250 393 4308 341.5Q4366 290 4500 290Q4642 290 4696 326.5Q4750 363 4750 430V475H4650V440Q4650 426 4645 416.5Q4640 407 4624 401Q4608 395 4578.5 392.5Q4549 390 4500 390Q4451 390 4421.5 394.5Q4392 399 4376 410Q4360 421 4355 440.5Q4350 460 4350 490V610Q4350 640 4355 659.5Q4360 679 4376 690Q4392 701 4421.5 705.5Q4451 710 4500 710Q4549 710 4578.5 707.5Q4608 705 4624 699Q4640 693 4645 683.5Q4650 674 4650 660V625H4750ZM5150 700V800H5000Q4925 800 4887.5 762.5Q4850 725 4850 650V310L4870 200H4950V300H5150V400H4950V650Q4950 680 4964 690Q4978 700 5000 700ZM5500 810Q5354 810 5299.5 748.5Q5245 687 5245 590V510Q5245 413 5299.5 351.5Q5354 290 5500 290Q5646 290 5700.5 351.5Q5755 413 5755 510V590Q5755 687 5700.5 748.5Q5646 810 5500 810ZM5500 710Q5550 710 5581 702.5Q5612 695 5628 680Q5644 665 5649.5 642.5Q5655 620 5655 590V510Q5655 480 5649.5 457.5Q5644 435 5628 420Q5612 405 5581 397.5Q5550 390 5500 390Q5450 390 5419 397.5Q5388 405 5372 420Q5356 435 5350.5 457.5Q5345 480 5345 510V590Q5345 620 5350.5 642.5Q5356 665 5372 680Q5388 695 5419 702.5Q5450 710 5500 710ZM5850 800V300H5940L5950 380Q5957 343 5998.5 321.5Q6040 300 6130 300H6200V400H6100Q6051 400 6021.5 408Q5992 416 5976 432.5Q5960 449 5955 476Q5950 503 5950 540V800Z"/></svg></h1><span id="version"></span>
+      <nav class="tabs">
+        <button data-tab="comp" class="on">Select</button>
+        <button data-tab="fav">Fav<span class="count" id="favcount"></span></button>
+        <button data-tab="exp" title="Exporter"><span data-ico="arrow-out"></span> Export</button>
+      </nav>
+      <span id="status"></span>
+    </div>
+    <div id="left-comp">
+      <div class="reglages">
+        <div class="ligne">
+          <label class="grow">Texte <select id="s-texte"></select></label>
+          <button class="btn small" id="b-rtexte" title="Un autre texte d’exemple au hasard, dans la même catégorie" data-ico="refresh"></button>
+        </div>
+        <div class="ligne">
+          <label>Fond <input type="color" id="c-fond"></label>
+          <label>Encre <input type="color" id="c-encre"></label>
+          <button class="btn icon" id="b-invert" title="Échanger fond et encre">↔</button>
+          <label>Espace <input type="range" id="r-gap" min="0" max="120" step="2"> <span class="v" id="v-gap"></span></label>
+        </div>
+        <div class="btns">
+          <button class="btn small" id="b-contraste" title="Imposer une paire : une fonte sérif et une sans sérif (titre sérif / texte sans par défaut ; Inverser change le sens)">Serif vs. Sans</button>
+          <button class="btn small" id="b-swap" title="Échanger les fontes des deux premiers rôles">Inverser 1 ↔ 2</button>
+          <button class="btn small" id="b-rand" title="Tirer au hasard les rôles non verrouillés, parmi les fontes filtrées"><span data-ico="refresh"></span> Au hasard</button>
+          <button class="btn small" id="b-save" title="Enregistrer dans les favoris"><span data-ico="heart"></span> Enregistrer</button>
+        </div>
+      </div>
+      <div class="colhead"><h2>Rôles</h2></div>
+      <div id="roles"></div>
+      <div class="addrole">
+        <span class="lab">Ajouter un rôle</span>
+        <div class="chips" id="addchips"></div>
+      </div>
+    </div>
+  </aside>
+  <main>
+    <!-- ========== SELECT ========== -->
+    <section class="view on" id="v-comp">
+      <div id="center">
+        <div id="stage"></div>
+      </div>
+
+      <aside id="cat-col">
+        <div class="focusbar"><button class="btn small" id="b-rand2" title="Au hasard : nouvelles fontes pour les rôles non verrouillés" data-ico="refresh"></button><button class="btn small" id="b-focus" title="Masquer l'interface pour ne voir que le texte (Échap pour revenir)">Focus</button></div>
+        <div class="sources" id="sources"></div>
+        <div class="filters">
+          <input type="search" id="q" placeholder="Rechercher une fonte…">
+          <div class="chips" id="f-emp"></div>
+          <div class="chips" id="f-lic"></div>
+          <select id="f-cat"></select>
+          <div class="n" id="catn"></div>
+        </div>
+        <ul id="catlist"></ul>
+        <div class="keys">Survol : essai dans le rôle actif · Clic : choisir · <code>↑</code> <code>↓</code> : fonte précédente / suivante · Cliquer dans l'aperçu pour écrire son texte</div>
+      </aside>
+    </section>
+
+    <!-- ========== FAVORIS ========== -->
+    <section class="view" id="v-fav">
+      <div class="page">
+        <div class="row">
+          <h2 style="flex:1">Favoris</h2>
+          <button class="btn" id="b-printfav"><span data-ico="printer"></span> Imprimer / PDF</button>
+        </div>
+        <p class="help">Cliquer sur un aperçu pour le recharger dans « Select ». Utilise la note pour expliquer ton choix : pourquoi ces fontes vont bien ensemble, pour quel projet.</p>
+        <div id="favgrid"></div>
+      </div>
+    </section>
+
+    <!-- ========== EXPORTER ========== -->
+    <section class="view" id="v-exp">
+      <div class="page">
+        <h2>Exporter</h2>
+        <div class="card">
+          <label class="f">Ton nom (apparaît dans les exports)<input id="eleve" placeholder="Prénom Nom"></label>
+        </div>
+
+        <h3>Composition en cours</h3>
+        <div class="card">
+          <pre class="txt" id="curtxt"></pre>
+          <div class="row">
+            <button class="btn" id="b-copytxt"><span data-ico="copy"></span> Copier le résumé</button>
+            <button class="btn" id="b-printcur"><span data-ico="printer"></span> Imprimer / PDF</button>
+          </div>
+        </div>
+
+        <h3>CSS</h3>
+        <div class="card">
+          <p class="help" style="margin-top:0">Les règles CSS de la composition, à coller dans un projet web. Les chemins des <code>@font-face</code> sont ceux de font-selector : à adapter à ton projet.</p>
+          <pre class="txt" id="curcss"></pre>
+          <div class="row">
+            <button class="btn" id="b-copycss"><span data-ico="copy"></span> Copier le CSS</button>
+            <button class="btn" id="b-dlcss"><span data-ico="download"></span> Télécharger le CSS</button>
+          </div>
+        </div>
+
+        <h3>Favoris</h3>
+        <div class="card">
+          <div class="row">
+            <button class="btn" id="b-json"><span data-ico="download"></span> Télécharger les favoris (JSON)</button>
+            <button class="btn" id="b-import">Importer un fichier JSON…</button>
+            <input type="file" id="f-import" accept=".json,application/json" hidden>
+            <button class="btn" id="b-printfav2"><span data-ico="printer"></span> Imprimer / PDF</button>
+          </div>
+          <p class="help">Les favoris sont gardés dans ce navigateur. Télécharge le JSON pour les sauvegarder, les rendre ou les ouvrir sur un autre ordinateur. L'import ajoute les favoris sans effacer ceux qui existent.</p>
+        </div>
+
+        <h3>Réinitialiser</h3>
+        <div class="card">
+          <div class="row">
+            <button class="btn danger" id="b-reset">Revenir aux rôles par défaut</button>
+            <button class="btn danger" id="b-clearfav"><span data-ico="trash"></span> Effacer tous les favoris</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<dialog id="aide"><button class="btn icon fermer" title="Fermer" data-ico="x"></button><h3></h3><div class="corps"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print"></div>
+
+<script>
+"use strict";
+// version de font-selector : incrémenter à chaque modification
+const VERSION = '1.0.1';
+/* ---------- icônes SVG (iconsvg.xyz : trait 2, bouts arrondis) ----------
+   Clé = nom du fichier d'origine ; chaque <svg> porte data-id="<nom>.svg". */
+const ICONES = {
+  'refresh': '<path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>',
+  'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  'lock': '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  'download': '<path d="M3 15v4c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-4M17 9l-5 5-5-5M12 12.8V2.5"/>',
+  'arrow-out': '<path d="M10 3H6a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h4M16 17l5-5-5-5M19.8 12H9"/>',
+  'x': '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  'help-circle': '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  'heart': '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+  'arrow-up': '<path d="M12 19V6M5 12l7-7 7 7"/>',
+  'arrow-down': '<path d="M12 5v13M5 12l7 7 7-7"/>',
+  'copy': '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  'printer': '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  'trash': '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
+  'unlock': '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+};
+const ico = n => `<svg class="ico" data-id="${n}.svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`;
+/* =====================================================================
+   Textes d'exemple. Chaque jeu donne un texte par type de rôle.
+   Pour en ajouter : copier un bloc et changer id / langue / nom.
+   ===================================================================== */
+const TEXTES = [
+  {id:'fr-typo', langue:'Français', nom:'Le choix d’une fonte',
+   titre:'Le choix d’une fonte',
+   soustitre:'Une lettre parle avant même qu’on la lise',
+   texte:'Choisir une fonte, c’est choisir une voix. La même phrase, composée dans une garalde ou dans une grotesque, ne raconte pas tout à fait la même histoire : l’une évoque le livre et la tradition, l’autre l’affiche et la machine.\n\nPour associer deux fontes, on cherche d’abord un contraste lisible — de graisse, de structure ou de corps —, puis une parenté qui les fait tenir ensemble. Trop proches, elles se confondent ; trop éloignées, elles se disputent la page.',
+   legende:'Fig. 1 — Épreuve de caractères, typothèque de l’Eracom, Lausanne',
+   citation:'« Une bonne combinaison ne se remarque pas : elle se lit. »'},
+  {id:'fr-pangrammes', langue:'Français', nom:'Pangrammes et accents',
+   titre:'Portez ce vieux whisky au juge blond qui fume',
+   soustitre:'Voix ambiguë d’un cœur qui, au zéphyr, préfère les jattes de kiwis',
+   texte:'Bâchez la queue du wagon-taxi avec les pyjamas du fakir. Dès Noël, où un zéphyr haï me vêt de glaçons würmiens, je dîne d’exquis rôtis de bœuf au kir et d’aÿ d’âge mûr.\n\nàâæçéèêëîïôœùûüÿ ÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸ\n« » — – … 0123456789 € % & @ ?!',
+   legende:'Un pangramme contient toutes les lettres de l’alphabet',
+   citation:'« Le cœur a ses raisons que la raison ne connaît point. » — Pascal'},
+  /* Littérature française du domaine public : extraits (sources Wikisource) ; la légende donne la source */
+  {"id": "fr-la-princesse-de-cleves", "langue": "Littérature française", "nom": "Madame de La Fayette — La Princesse de Clèves", "titre": "La Princesse de Clèves", "soustitre": "Madame de La Fayette, La Princesse de Clèves (1678)", "texte": "M. de Nemours le promit au vidame de Chartres, et prit le billet de madame d’Amboise : néanmoins, son dessein n’était pas de voir la reine dauphine ; et il trouvait qu’il avait quelque chose de plus pressé à faire. Il ne doutait pas qu’elle n’eût déja parlé de la lettre à madame de Clèves, et il ne pouvait supporter qu’une personne qu’il aimait si éperdûment eût lieu de croire qu’il eût quelque attachement pour une autre.\n\nIl alla chez elle à l’heure qu’il crut qu’elle pouvait être éveillée, et lui fit dire qu’il ne demanderait pas à avoir l’honneur de la voir à une heure si extraordinaire, si une affaire de conséquence ne l’y obligeait. Madame de Clèves était encore au lit, l’esprit aigri et agité de tristes pensées qu’elle avait eues pendant la nuit. Elle fut extrêmement surprise, lors qu’on lui dit que M. de Nemours la demandait. L’aigreur où elle était ne la fit pas balancer à répondre qu’elle était malade et qu’elle ne pouvait lui parler.", "legende": "Madame de La Fayette, La Princesse de Clèves (1678)", "citation": "« M. »"},
+  {"id": "fr-corinne-ou-litalie", "langue": "Littérature française", "nom": "Germaine de Staël — Corinne ou l’Italie", "titre": "Corinne ou l’Italie", "soustitre": "Germaine de Staël, Corinne ou l’Italie (1807)", "texte": "Il semble que la vie ne serve là qu’à contempler la mort. La mobilité des idées, avec une telle uniformité d’existence, serait le plus cruel des supplices. Au milieu du cloître s’élèvent quatre cyprès. Cet arbre noir et silencieux, que le vent même agite difficilement, n’introduit pas le mouvement dans ce séjour. Près des cyprès il y a une fontaine d’où sort un peu d’eau que l’on entend à peine, tant le jet en est faible et lent ; on dirait que c’est la clepsydre qui convient à cette solitude, où le temps fait si peu de bruit. Quelquefois la lune y pénètre avec sa pâle lumière, et son absence et son retour sont un événement dans cette vie monotone.\n\nCes hommes qui existent ainsi sont pourtant les mêmes à qui la guerre et toute son activité suffiraient à peine s’ils s’y étaient accoutumés. C’est un sujet inépuisable de réflexion que les différentes combinaisons de la destinée humaine sur la terre. Il se passe dans l’intérieur de l’ame mille accidens, il se forme mille habitudes qui font de chaque individu un monde et son histoire. Connaître un autre parfaitement serait l’étude d’une vie entière ; qu’est-ce donc qu’on entend par connaître les hommes ? les gouverner, cela se peut, mais les comprendre, Dieu seul le fait.", "legende": "Germaine de Staël, Corinne ou l’Italie (1807)", "citation": "« Il semble que la vie ne serve là qu’à contempler la mort. »"},
+  {"id": "fr-la-musique-derich-zann", "langue": "Littérature française", "nom": "H. P. Lovecraft — La Musique d’Erich Zann", "titre": "La Musique d’Erich Zann", "soustitre": "H. P. Lovecraft, La Musique d’Erich Zann", "texte": "J’ai examiné les plans de la ville avec la plus grande attention, mais je n’ai jamais plus retrouvé la Rue d’Auseil. Ces cartes n’étaient pas seulement des cartes récentes, car je sais bien que les noms peuvent changer avec le temps. Je me suis plongé profondément, bien au contraire, dans toutes les archives de ce lieu, et j’ai personnellement exploré chaque recoin, quel qu’en soit le nom, qui aurait pu être la rue que je connaissais comme la Rue d’Auseil. Mais malgré tous mes efforts, il ne reste que le fait humiliant que je n’ai su trouver ni la maison, ni la rue, ni même le quartier, où, durant les derniers mois de ma misérable vie d’étudiant en métaphysique à l’université, j’ai entendu la musique d’Erich Zann.\n\nQue ma mémoire soit défaillante, je n’en ai pas le moindre doute car ma santé, autant physique que mentale, se dégrada pendant tout le temps que je résidai dans la Rue d’Auseil. Pour ce dont je me rappelle, je n’y fis jamais venir aucune de mes rares connaissances. Mais que je ne puisse pas retrouver ce lieu est à la fois singulier et déconcertant parce qu’il était situé à une demi‐heure de marche de l’université et qu’il se distinguait par des détails bien particuliers qui ne peuvent être oubliés que difficilement par quelqu’un qui aurait vécu là‐bas. Ceci dit, je n’ai jamais rencontré personne qui ait seulement vu la Rue d’Auseil.", "legende": "H. P. Lovecraft, La Musique d’Erich Zann", "citation": "« J’ai examiné les plans de la ville avec la plus grande attention, mais je n’ai jamais plus retrouvé la Rue d’Auseil. »"},
+  {"id": "fr-histoire-et-chronologie-du-necro", "langue": "Littérature française", "nom": "H. P. Lovecraft — Histoire et chronologie du Necronomicon", "titre": "Histoire et chronologie du Necronomicon", "soustitre": "H. P. Lovecraft, Histoire et chronologie du Necronomicon", "texte": "Titre original Al Azif — azif étant le mot utilisé par les Arabes pour désigner ce bruit nocturne (fait par les insectes) que l’on suppose être le mugissement de démons.\n\nComposé par Abdul Alhazred, un poète fou de Sanaá, au Yémen, dont on dit qu’il fleurissait à l’époque des califes Omeyyades, vers 700 ap. J.C. Il visita les ruines de Babylone et les souterrains secrets de Memphis, et passa dix ans seul dans le grand désert au sud de l’Arabie — le Rub al-Khali ou « Espace Vide » des anciens arabes — et le désert « Dahna » ou « Cramoisi » des arabes modernes, que l’on croit peuplé d’esprits protecteurs maléfiques et de monstres de mort. Sur ce désert, bien des merveilles étranges et incroyables sont racontées par ceux qui prétendent y avoir pénétré. Dans ses dernières années, Alhazred vécut à Damas, où le Necronomicon (Al Azif) a été écrit, et sur sa mort définitive ou sa disparition (738 ap. J.C.), bien des choses abominables et contradictoires ont été racontées. Ibn Khallikan (biographe du XIIe siècle) dit qu’il fut saisi en plein jour par un monstre invisible et horriblement dévoré devant un grand nombre de témoins glacés d’effroi. Sur sa folie, on raconte beaucoup de choses. Il prétendait avoir vu la fabuleuse Irem, la Cité des Piliers, et avoir trouvé sous les ruines d’une certaine ville sans nom du désert les annales bouleversantes et les secrets d’une race plus vieille que l’humanité. Il fut un musulman peu fervent et vénérait des entités inconnues qu’il appelait Yog-Sothoth et Cthulhu.", "legende": "H. P. Lovecraft, Histoire et chronologie du Necronomicon", "citation": "« Titre original Al Azif — azif étant le mot utilisé par les Arabes pour désigner ce bruit nocturne (fait par les insectes) que l’on suppose être le mugissement de démons. »"},
+  {"id": "fr-les-plagiaires-de-la-foudre", "langue": "Littérature française", "nom": "Villiers de l’Isle-Adam — Les Plagiaires de la foudre", "titre": "Les Plagiaires de la foudre", "soustitre": "Villiers de l’Isle-Adam, Histoires insolites (1888)", "texte": "En ces temps-là s’étendait magnifiquement, au sein d’idéals océans, une Île d’aspect enchanté. C’était une prodigieuse forêt fleurie qu’un Pacifique éventait de ses salines et vivifiantes brises, — et, dominant la clairière centrale, sur des couches rocheuses aux puissants échos, s’y dressait un colossal eucalyptus. Depuis près d’un siècle, entre ses ombrages superposés, se multipliait une race de perroquets énormes et versicolores : le grand arbre en rutilait dans les nuées.\n\nNaturellement attentifs aux bruits et aux voix que leur propre est d’imiter, ces perroquets, se trouvant, par hasard, si haut placés qu’ils n’entendaient guère que les orages, en avaient étudié, au fond d’un spécial silence, les vibrations profondes. Si bien qu’aujourd’hui, tous, avec un ensemble, — que le terroir sonore et l’irradiation plongeante des sons rendaient inquiétant, — contrefaisaient, à s’y méprendre, le fracas de l’électricité dans l’étendue, la plainte des longues rafales, les ruissellements de l’averse au travers des feuilles.", "legende": "Villiers de l’Isle-Adam, Histoires insolites (1888)", "citation": "« En ces temps-là s’étendait magnifiquement, au sein d’idéals océans, une Île d’aspect enchanté. »"},
+  {"id": "fr-du-vin-et-du-haschisch", "langue": "Littérature française", "nom": "Charles Baudelaire — Du vin et du haschisch", "titre": "Du vin et du haschisch", "soustitre": "Charles Baudelaire, Les Paradis artificiels (1860)", "texte": "Voici une confiture verte, singulièrement odorante, tellement odorante qu’elle soulève une certaine répulsion, comme le ferait, du reste, toute odeur fine, portée à son maximum de force et pour ainsi dire de densité. Prenez-en gros comme une noix, remplissez-en une petite cuiller, et vous possédez le bonheur ; le bonheur absolu avec toutes ses ivresses, toutes ses folies de jeunesse, et aussi ses béatitudes infinies. Le bonheur est là, sous la forme d’un petit morceau de confiture ; prenez-en sans crainte, on n’en meurt pas ; les organes physiques n’en reçoivent aucune atteinte grave. Peut-être votre volonté en sera-t-elle amoindrie, ceci est une autre affaire.\n\nGénéralement, pour donner au haschisch toute sa force et tout son développement, il faut le délayer dans du café noir très-chaud, et le prendre à jeun ; le dîner est rejeté vers dix heures ou minuit ; une soupe très-légère seule est permise. Une infraction à cette règle si simple produirait ou des vomissements, le dîner se querellant avec la drogue, ou l’inefficacité du haschisch. Beaucoup d’ignorants ou d’imbéciles qui se conduisent ainsi accusent le haschisch d’impuissance.", "legende": "Charles Baudelaire, Les Paradis artificiels (1860)", "citation": "« Voici une confiture verte, singulièrement odorante, tellement odorante qu’elle soulève une certaine répulsion, comme le ferait, du reste, toute odeur fine,… »"},
+  {"id": "fr-le-bal-de-loisy", "langue": "Littérature française", "nom": "Gérard de Nerval — Le Bal de Loisy", "titre": "Le Bal de Loisy", "soustitre": "Gérard de Nerval, Sylvie (1853)", "texte": "Je suis entré au bal de Loisy à cette heure mélancolique et douce encore où les lumières pâlissent et tremblent aux approches du jour. Les tilleuls, assombris par en bas, prenaient à leurs cimes une teinte bleuâtre. La flûte champêtre ne luttait plus si vivement avec les trilles du rossignol. Tout le monde était pâle, et dans les groupes dégarnis j’eus peine à rencontrer des figures connues. Enfin j’aperçus la grande Lise, une amie de Sylvie. Elle m’embrassa. « Il y a longtemps qu’on ne t’a vu, Parisien ! dit-elle. — Oh ! oui, longtemps. — Et tu arrives à cette heure-ci ? — Par la poste. — Et pas trop vite ! — Je voulais voir Sylvie ; est-elle encore au bal ? — Elle ne sort qu’au matin ; elle aime tant à danser. »\n\nEn un instant, j’étais à ses côtés. Sa figure était fatiguée ; cependant son œil noir brillait toujours du sourire athénien d’autrefois. Un jeune homme se tenait près d’elle. Elle lui fit signe qu’elle renonçait à la contredanse suivante. Il se retira en saluant.", "legende": "Gérard de Nerval, Sylvie (1853)", "citation": "« Je suis entré au bal de Loisy à cette heure mélancolique et douce encore où les lumières pâlissent et tremblent aux approches du jour. »"},
+  {"id": "fr-lepingle-dor-et-la-pince-dacier", "langue": "Littérature française", "nom": "Paul Féval — L’épingle d’or et la pince d’acier", "titre": "L’épingle d’or et la pince d’acier", "soustitre": "Paul Féval, La Ville-Vampire (1875)", "texte": "Il y avait au château de Witt une vieille femme qui avait nourri la comtesse Greete de son lait. Elle s’appelait Loos. Cette vieille Loos fut envoyée une fois à la ville d’Utrecht pour des provisions à faire. Elle raconta en revenant qu’une troupe de comédiens d’Italie jouait au théâtre. La ville était pleine de cancans au sujet de la belle gouvernante du château de Witt. Les comédiens et les comédiennes prétendaient la connaître très-bien. Elle sortait on ne savait d’où, mais certes, ce n’était pas d’un bon endroit. Elle avait fait tous les métiers, je dis tous : même ceux qui sont honorables. Elle avait servi des savants, des musiciens et des danseuses. Elle avait joué la comédie. Ses camarades l’avaient chassée de la Scala de Milan sur un soupçon de vol.\n\nLa vieille Loos était dans la maison depuis plus de quarante ans, mais elle faillit du coup être jetée à la porte. La bonne comtesse Greete se mit dans une indignation épouvantable, et notre Cornelia pleura toutes les larmes de son corps en écoutant ces calomnies, dirigées contre sa pauvre « petite maman, » comme elle appelait déjà la Letizia. On fit tant et tant auprès du comte Tiberio qu’il se rendit à Utrecht et obtint du bourgmestre que les comédiens d’Italie seraient priés de continuer leur voyage.", "legende": "Paul Féval, La Ville-Vampire (1875)", "citation": "« Il y avait au château de Witt une vieille femme qui avait nourri la comtesse Greete de son lait. »"},
+  {"id": "fr-la-legende-de-saint-julien-lhosp", "langue": "Littérature française", "nom": "Gustave Flaubert — La Légende de Saint Julien l’Hospitalier", "titre": "La Légende de Saint Julien l’Hospitalier", "soustitre": "Gustave Flaubert, Trois Contes (1877)", "texte": "Le père et la mère de Julien habitaient un château, au milieu des bois, sur la pente d’une colline. Les quatre tours aux angles avaient des toits pointus recouverts d’écailles de plomb, et la base des murs s’appuyait sur les quartiers de rocs, qui dévalaient abruptement jusqu’au fond des douves.\n\nLes pavés de la cour étaient nets comme le dallage d’une église. De longues gouttières, figurant des dragons la gueule en bas, crachaient l’eau des pluies vers la citerne ; et sur le bord des fenêtres, à tous les étages, dans un pot d’argile peinte, un basilic ou un héliotrope s’épanouissait.\n\nUne seconde enceinte, faite de pieux, comprenait d’abord un verger d’arbres à fruits, ensuite un parterre où des combinaisons de fleurs dessinaient des chiffres, puis une treille avec des berceaux pour prendre le frais, et un jeu de mail qui servait au divertissement des pages. De l’autre côté se trouvaient le chenil, les écuries, la boulangerie, le pressoir et les granges. Un pâturage de gazon vert se développait tout autour, enclos lui-même d’une forte haie d’épines.", "legende": "Gustave Flaubert, Trois Contes (1877)", "citation": "« Le père et la mère de Julien habitaient un château, au milieu des bois, sur la pente d’une colline. »"},
+  {"id": "fr-les-besicles-couleur-dazur", "langue": "Littérature française", "nom": "Villiers de l’Isle-Adam — Les bésicles couleur d’azur", "titre": "Les bésicles couleur d’azur", "soustitre": "Villiers de l’Isle-Adam, Tribulat Bonhomet (1887)", "texte": "Minuit sonnait à la Bourse, sous un ciel plein d’étoiles. À cette époque, les exigences d’une loi militaire pesaient encore sur les citadins et, d’après les injonctions relatives au couvre-feu, les garçons des établissements encore illuminés s’empressaient pour la fermeture.\n\nSur les boulevards, à l’intérieur des cafés, les papillons de gaz des girandoles s’envolaient très vite, un à un, dans l’obscurité. L’on entendait du dehors le brouhaha des chaises portées en quatuors sur les tables de marbre ; c’était l’instant psychologique où chaque limonadier juge à propos d’indiquer, d’un bras terminé par une serviette, les fourches caudines de la porte basse aux derniers consommateurs.", "legende": "Villiers de l’Isle-Adam, Tribulat Bonhomet (1887)", "citation": "« Minuit sonnait à la Bourse, sous un ciel plein d’étoiles. »"},
+  {"id": "fr-katherine-la-dentelliere", "langue": "Littérature française", "nom": "Marcel Schwob — Katherine la Dentellière", "titre": "Katherine la Dentellière", "soustitre": "Marcel Schwob, Vies imaginaires (1896)", "texte": "Ainsi se passa la prime jeunesse de Katherine, avant que la vieille femme lui eût appris à s’asseoir devant un coussinet à dentelles et à entrecroiser patiemment les fils de toutes les bobines. Plus tard, elle ouvragea de son métier, Jehanneton étant devenue chaperonnière, Perrenette lavandière, et Ysabeau gantière, et Guillemette, la plus heureuse, saucissière, ayant un petit visage cramoisi qui reluisait comme s’il eût été frotté avec du sang frais de porc. Pour ceux qui avaient joué à Saint-Merry, ils commençaient déjà d’autres entreprises ; certains étudiaient sur la montagne Sainte-Geneviève, et d’autres battaient les cartes au Trou-Perrette, et d’autres choquaient les brocs de vin d’Aunis à la Pomme de Pin et d’autres se querellaient à l’hôtel de la Grosse Margot, et sur l’heure de midi, on les voyait, à l’entrée de la taverne, dans la rue aux Fèves, et sur l’heure de minuit, ils sortaient par la porte de la rue aux Juifs. Pour Katherine, elle entrelaçait les fils de sa dentelle, et les soirs d’été elle prenait le serein sur le banc de l’église, où il était permis de rire et de babiller.\n\nKatherine portait une chemisette écrue et un surcot de couleur verte ; elle était tout affolée d’atours, ne haïssant rien tant que le bourrelet qui marque les filles lorsqu’elles ne sont point de noble lignée. Elle aimait pareillement les testons, les blancs, et surtout les écus d’or. C’est ce qui fit qu’elle s’accointa à Casin Cholet, sergent à verge au Châtelet ; sous ombre de son office, il gagnait mal de la monnaie. Souvent elle soupa en sa compagnie à l’hôtellerie de la Mule, en face de l’église des Mathurins ; et, après souper, Casin Cholet allait prendre des poules sur l’envers des fossés de Paris. Il les rapportait sous son grand tabart, et les vendait très bien à la Machecroue, veuve d’Arnoul, belle marchande de volaille à la porte du Petit-Châtelet.", "legende": "Marcel Schwob, Vies imaginaires (1896)", "citation": "« Ainsi se passa la prime jeunesse de Katherine, avant que la vieille femme lui eût appris à s’asseoir devant un coussinet à dentelles et à entrecroiser… »"},
+  {"id": "fr-le-voile-de-vasthi", "langue": "Littérature française", "nom": "Renée Vivien — Le Voile de Vasthi", "titre": "Le Voile de Vasthi", "soustitre": "Renée Vivien, La Dame à la louve (1904)", "texte": "Le septième jour, Vasthi, qu’entouraient les princesses de Perse et de Médie et les femmes des grands et des chefs de province, écoutait les Musiciennes. Elles chantaient la puissance et la sagesse des reines de l’Inde, qui ont pour amants les serpents glauques.\n\nVasthi était belle de visage autant que la nuit. Ses orgueilleux sourcils dessinaient un arc triomphal. Ses paupières s’abaissaient, solennelles comme les paupières violettes du Sommeil. Et ses yeux noirs, où l’Éthiopie rayonnait tout entière, étaient de vastes pays inconnus.", "legende": "Renée Vivien, La Dame à la louve (1904)", "citation": "« Le septième jour, Vasthi, qu’entouraient les princesses de Perse et de Médie et les femmes des grands et des chefs de province, écoutait les Musiciennes. »"},
+  {id:'en-typo', langue:'English', nom:'Choosing a typeface',
+   titre:'Choosing a typeface',
+   soustitre:'Letters speak before they are read',
+   texte:'Choosing a typeface means choosing a voice. The same sentence set in an old-style serif or in a grotesque does not tell quite the same story: one recalls books and tradition, the other posters and machines.\n\nTo pair two typefaces, look first for a clear contrast — in weight, structure or size — then for a kinship that holds them together. Too close, they blur; too far apart, they fight over the page.',
+   legende:'Fig. 1 — Type specimen, Eracom type library, Lausanne',
+   citation:'“A good pairing goes unnoticed: it simply reads.”'},
+  {id:'en-pangrams', langue:'English', nom:'Pangrams',
+   titre:'The quick brown fox jumps over the lazy dog',
+   soustitre:'Sphinx of black quartz, judge my vow',
+   texte:'Pack my box with five dozen liquor jugs. How vexingly quick daft zebras jump! The five boxing wizards jump quickly.\n\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789 (&) $ £ % @ ?! “ ” — –',
+   legende:'A pangram uses every letter of the alphabet',
+   citation:'“Jackdaws love my big sphinx of quartz.”'},
+  /* English literature, public domain : extraits (sources Projet Gutenberg) */
+  {"id": "en-the-castle-of-otranto", "langue": "English literature", "nom": "Horace Walpole — The Castle of Otranto", "titre": "The Castle of Otranto", "soustitre": "Horace Walpole, The Castle of Otranto (1764)", "texte": "The sorrowful troop no sooner arrived at the castle, than they were met by Hippolita and Matilda, whom Isabella had sent one of the domestics before to advertise of their approach. The ladies causing Frederic to be conveyed into the nearest chamber, retired, while the surgeons examined his wounds. Matilda blushed at seeing Theodore and Isabella together; but endeavoured to conceal it by embracing the latter, and condoling with her on her father’s mischance. The surgeons soon came to acquaint Hippolita that none of the Marquis’s wounds were dangerous; and that he was desirous of seeing his daughter and the Princesses.\n\nTheodore, under pretence of expressing his joy at being freed from his apprehensions of the combat being fatal to Frederic, could not resist the impulse of following Matilda. Her eyes were so often cast down on meeting his, that Isabella, who regarded Theodore as attentively as he gazed on Matilda, soon divined who the object was that he had told her in the cave engaged his affections. While this mute scene passed, Hippolita demanded of Frederic the cause of his having taken that mysterious course for reclaiming his daughter; and threw in various apologies to excuse her Lord for the match contracted between their children.", "legende": "Horace Walpole, The Castle of Otranto, 1764. Public domain.", "citation": "“The sorrowful troop no sooner arrived at the castle, than they were met by Hippolita and Matilda, whom Isabella had sent one of the domestics before to…”"},
+  {"id": "en-the-mysteries-of-udolpho", "langue": "English literature", "nom": "Ann Radcliffe — The Mysteries of Udolpho", "titre": "The Mysteries of Udolpho", "soustitre": "Ann Radcliffe, The Mysteries of Udolpho (1794)", "texte": "Leaving the gay scenes of Paris, we return to those of the gloomy Apennine, where Emily’s thoughts were still faithful to Valancourt. Looking to him as to her only hope, she recollected, with jealous exactness, every assurance and every proof she had witnessed of his affection; read again and again the letters she had received from him; weighed, with intense anxiety, the force of every word, that spoke of his attachment; and dried her tears, as she trusted in his truth.\n\nMontoni, meanwhile, had made strict enquiry concerning the strange circumstance of his alarm, without obtaining information; and was, at length, obliged to account for it by the reasonable supposition, that it was a mischievous trick played off by one of his domestics. His disagreements with Madame Montoni, on the subject of her settlements, were now more frequent than ever; he even confined her entirely to her own apartment, and did not scruple to threaten her with much greater severity, should she persevere in a refusal.", "legende": "Ann Radcliffe, The Mysteries of Udolpho, 1794. Public domain.", "citation": "“Leaving the gay scenes of Paris, we return to those of the gloomy Apennine, where Emily’s thoughts were still faithful to Valancourt.”"},
+  {"id": "en-the-children-of-the-abbey", "langue": "English literature", "nom": "Regina Maria Roche — The Children of the Abbey", "titre": "The Children of the Abbey", "soustitre": "Regina Maria Roche, The Children of the Abbey (1796)", "texte": "His melancholy was quickly perceived by the penetrating marchioness and Lady Euphrasia. They saw, with delight, that the poison of suspicion, infused into his mind, was already beginning to operate. They anticipated the success of all their schemes. Their spirits grew uncommonly elevated; and Lady Euphrasia determined, whenever she had the power, to revenge, on the susceptible nature of Mortimer, all the uneasiness he had made her suffer, and to add, as far as malice could add to it, to the misery about to be the lot of Amanda.\n\nThe dejection of Lord Mortimer was also observed by Amanda. It excited her fears and affected her sensibility. She dreaded that his aunt had refused complying with his request relative to her interference with his father, or that the earl had been urging him to an immediate union with Lady Euphrasia. Perhaps he now wavered between love and duty. The thought struck a cold damp upon her heart. Yet no, cried she, it cannot be; if inclined to change, Lord Mortimer would at once have informed me.", "legende": "Regina Maria Roche, The Children of the Abbey, 1796. Public domain.", "citation": "“His melancholy was quickly perceived by the penetrating marchioness and Lady Euphrasia.”"},
+  {"id": "en-pride-and-prejudice", "langue": "English literature", "nom": "Jane Austen — Pride and Prejudice", "titre": "Pride and Prejudice", "soustitre": "Jane Austen, Pride and Prejudice (1813)", "texte": "She had once or twice suggested to Elizabeth the possibility of his being partial to her, but Elizabeth always laughed at the idea; and Mrs. Collins did not think it right to press the subject, from the danger of raising expectations which might only end in disappointment; for in her opinion it admitted not of a doubt, that all her friend’s dislike would vanish, if she could suppose him to be in her power.\n\nIn her kind schemes for Elizabeth, she sometimes planned her marrying Colonel Fitzwilliam. He was, beyond comparison, the pleasantest man: he certainly admired her, and his situation in life was most eligible; but, to counterbalance these advantages, Mr. Darcy had considerable patronage in the church, and his cousin could have none at all.", "legende": "Jane Austen, Pride and Prejudice, 1813. Public domain.", "citation": "“She had once or twice suggested to Elizabeth the possibility of his being partial to her, but Elizabeth always laughed at the idea”"},
+  {"id": "en-frankenstein", "langue": "English literature", "nom": "Mary Shelley — Frankenstein", "titre": "Frankenstein; or, The Modern Prometheus", "soustitre": "Mary Shelley, Frankenstein (1818)", "texte": "London was our present point of rest; we determined to remain several months in this wonderful and celebrated city. Clerval desired the intercourse of the men of genius and talent who flourished at this time, but this was with me a secondary object; I was principally occupied with the means of obtaining the information necessary for the completion of my promise and quickly availed myself of the letters of introduction that I had brought with me, addressed to the most distinguished natural philosophers.\n\nIf this journey had taken place during my days of study and happiness, it would have afforded me inexpressible pleasure. But a blight had come over my existence, and I only visited these people for the sake of the information they might give me on the subject in which my interest was so terribly profound. Company was irksome to me; when alone, I could fill my mind with the sights of heaven and earth; the voice of Henry soothed me, and I could thus cheat myself into a transitory peace. But busy, uninteresting, joyous faces brought back despair to my heart. I saw an insurmountable barrier placed between me and my fellow men; this barrier was sealed with the blood of William and Justine, and to reflect on the events connected with those names filled my soul with anguish.", "legende": "Mary Shelley, Frankenstein, 1818. Public domain.", "citation": "“London was our present point of rest”"},
+  {"id": "en-oliver-twist", "langue": "English literature", "nom": "Charles Dickens — Oliver Twist", "titre": "Wherein This History Reverts to Mr. Fagin and Company", "soustitre": "Charles Dickens, Oliver Twist (1838)", "texte": "While these things were passing in the country workhouse, Mr. Fagin sat in the old den—the same from which Oliver had been removed by the girl—brooding over a dull, smoky fire. He held a pair of bellows upon his knee, with which he had apparently been endeavouring to rouse it into more cheerful action; but he had fallen into deep thought; and with his arms folded on them, and his chin resting on his thumbs, fixed his eyes, abstractedly, on the rusty bars.\n\nAt a table behind him sat the Artful Dodger, Master Charles Bates, and Mr. Chitling: all intent upon a game of whist; the Artful taking dummy against Master Bates and Mr. Chitling. The countenance of the first-named gentleman, peculiarly intelligent at all times, acquired great additional interest from his close observance of the game, and his attentive perusal of Mr. Chitling’s hand; upon which, from time to time, as occasion served, he bestowed a variety of earnest glances: wisely regulating his own play by the result of his observations upon his neighbour’s cards. It being a cold night, the Dodger wore his hat, as, indeed, was often his custom within doors. He also sustained a clay pipe between his teeth, which he only removed for a brief space when he deemed it necessary to apply for refreshment to a quart pot upon the table, which stood ready filled with gin-and-water for the accommodation of the company.", "legende": "Charles Dickens, Oliver Twist, 1838. Public domain.", "citation": "“While these things were passing in the country workhouse, Mr.”"},
+  {"id": "en-wuthering-heights", "langue": "English literature", "nom": "Emily Brontë — Wuthering Heights", "titre": "Wuthering Heights", "soustitre": "Emily Brontë, Wuthering Heights (1847)", "texte": "About twelve o’clock that night was born the Catherine you saw at Wuthering Heights: a puny, seven-months’ child; and two hours after the mother died, having never recovered sufficient consciousness to miss Heathcliff, or know Edgar. The latter’s distraction at his bereavement is a subject too painful to be dwelt on; its after-effects showed how deep the sorrow sunk. A great addition, in my eyes, was his being left without an heir. I bemoaned that, as I gazed on the feeble orphan; and I mentally abused old Linton for (what was only natural partiality) the securing his estate to his own daughter, instead of his son’s. An unwelcomed infant it was, poor thing! It might have wailed out of life, and nobody cared a morsel, during those first hours of existence. We redeemed the neglect afterwards; but its beginning was as friendless as its end is likely to be.\n\nNext morning—bright and cheerful out of doors—stole softened in through the blinds of the silent room, and suffused the couch and its occupant with a mellow, tender glow. Edgar Linton had his head laid on the pillow, and his eyes shut. His young and fair features were almost as deathlike as those of the form beside him, and almost as fixed: but his was the hush of exhausted anguish, and hers of perfect peace. Her brow smooth, her lids closed, her lips wearing the expression of a smile; no angel in heaven could be more beautiful than she appeared. And I partook of the infinite calm in which she lay: my mind was never in a holier frame than while I gazed on that untroubled image of Divine rest. I instinctively echoed the words she had uttered a few hours before: “Incomparably beyond and above us all! Whether still on earth or now in heaven, her spirit is at home with God!”", "legende": "Emily Brontë, Wuthering Heights, 1847. Public domain.", "citation": "“About twelve o’clock that night was born the Catherine you saw at Wuthering Heights: a puny, seven-months’ child”"},
+  {"id": "en-cranford", "langue": "English literature", "nom": "Elizabeth Gaskell — Cranford", "titre": "Friends in Need", "soustitre": "Elizabeth Gaskell, Cranford (1853)", "texte": "I was rather glad that Martha’s energy had taken the immediate and practical direction of pudding-making, for it staved off the quarrelsome discussion as to whether she should or should not leave Miss Matty’s service. She began to tie on a clean apron, and otherwise prepare herself for going to the shop for the butter, eggs, and what else she might require. She would not use a scrap of the articles already in the house for her cookery, but went to an old tea-pot in which her private store of money was deposited, and took out what she wanted.\n\nI found Miss Matty very quiet, and not a little sad; but by-and-by she tried to smile for my sake. It was settled that I was to write to my father, and ask him to come over and hold a consultation, and as soon as this letter was despatched we began to talk over future plans. Miss Matty’s idea was to take a single room, and retain as much of her furniture as would be necessary to fit up this, and sell the rest, and there to quietly exist upon what would remain after paying the rent. For my part, I was more ambitious and less contented. I thought of all the things by which a woman, past middle age, and with the education common to ladies fifty years ago, could earn or add to a living without materially losing caste; but at length I put even this last clause on one side, and wondered what in the world Miss Matty could do.", "legende": "Elizabeth Gaskell, Cranford, 1853. Public domain.", "citation": "“I was rather glad that Martha’s energy had taken the immediate and practical direction of pudding-making, for it staved off the quarrelsome discussion as to…”"},
+  {"id": "en-middlemarch", "langue": "English literature", "nom": "George Eliot — Middlemarch", "titre": "Three Love Problems", "soustitre": "George Eliot, Middlemarch (1872)", "texte": "The upper window from which the funeral could be well seen was in the room occupied by Mr. Casaubon when he had been forbidden to work; but he had resumed nearly his habitual style of life now in spite of warnings and prescriptions, and after politely welcoming Mrs. Cadwallader had slipped again into the library to chew a cud of erudite mistake about Cush and Mizraim.\n\nBut for her visitors Dorothea too might have been shut up in the library, and would not have witnessed this scene of old Featherstone’s funeral, which, aloof as it seemed to be from the tenor of her life, always afterwards came back to her at the touch of certain sensitive points in memory, just as the vision of St. Peter’s at Rome was inwoven with moods of despondency. Scenes which make vital changes in our neighbors’ lot are but the background of our own, yet, like a particular aspect of the fields and trees, they become associated for us with the epochs of our own history, and make a part of that unity which lies in the selection of our keenest consciousness.", "legende": "George Eliot, Middlemarch, 1872. Public domain.", "citation": "“The upper window from which the funeral could be well seen was in the room occupied by Mr.”"},
+  {"id": "en-carmilla", "langue": "English literature", "nom": "Sheridan Le Fanu — Carmilla", "titre": "A Wonderful Likeness", "soustitre": "Sheridan Le Fanu, Carmilla (1872)", "texte": "This evening there arrived from Gratz the grave, dark-faced son of the picture cleaner, with a horse and cart laden with two large packing cases, having many pictures in each. It was a journey of ten leagues, and whenever a messenger arrived at the schloss from our little capital of Gratz, we used to crowd about him in the hall, to hear the news.\n\nThis arrival created in our secluded quarters quite a sensation. The cases remained in the hall, and the messenger was taken charge of by the servants till he had eaten his supper. Then with assistants, and armed with hammer, ripping chisel, and turnscrew, he met us in the hall, where we had assembled to witness the unpacking of the cases.", "legende": "Sheridan Le Fanu, Carmilla, 1872. Public domain.", "citation": "“This evening there arrived from Gratz the grave, dark-faced son of the picture cleaner, with a horse and cart laden with two large packing cases, having many…”"},
+  {"id": "en-strange-case-of-dr-jekyll-and-", "langue": "English literature", "nom": "Robert Louis Stevenson — Strange Case of Dr Jekyll and Mr Hyde", "titre": "The Carew Murder Case", "soustitre": "Robert Louis Stevenson, Strange Case of Dr Jekyll and Mr Hyde (1886)", "texte": "As the cab drew up before the address indicated, the fog lifted a little and showed him a dingy street, a gin palace, a low French eating house, a shop for the retail of penny numbers and twopenny salads, many ragged children huddled in the doorways, and many women of many different nationalities passing out, key in hand, to have a morning glass; and the next moment the fog settled down again upon that part, as brown as umber, and cut him off from his blackguardly surroundings. This was the home of Henry Jekyll’s favourite; of a man who was heir to a quarter of a million sterling.\n\nAn ivory-faced and silvery-haired old woman opened the door. She had an evil face, smoothed by hypocrisy: but her manners were excellent. Yes, she said, this was Mr. Hyde’s, but he was not at home; he had been in that night very late, but he had gone away again in less than an hour; there was nothing strange in that; his habits were very irregular, and he was often absent; for instance, it was nearly two months since she had seen him till yesterday.", "legende": "Robert Louis Stevenson, Strange Case of Dr Jekyll and Mr Hyde, 1886. Public domain.", "citation": "“As the cab drew up before the address indicated, the fog lifted a little and showed him a dingy street, a gin palace, a low French eating house, a shop for the…”"},
+  {"id": "en-the-picture-of-dorian-gray", "langue": "English literature", "nom": "Oscar Wilde — The Picture of Dorian Gray", "titre": "The Picture of Dorian Gray", "soustitre": "Oscar Wilde, The Picture of Dorian Gray (1891)", "texte": "For years, Dorian Gray could not free himself from the influence of this book. Or perhaps it would be more accurate to say that he never sought to free himself from it. He procured from Paris no less than nine large-paper copies of the first edition, and had them bound in different colours, so that they might suit his various moods and the changing fancies of a nature over which he seemed, at times, to have almost entirely lost control. The hero, the wonderful young Parisian in whom the romantic and the scientific temperaments were so strangely blended, became to him a kind of prefiguring type of himself. And, indeed, the whole book seemed to him to contain the story of his own life, written before he had lived it.\n\nIn one point he was more fortunate than the novel’s fantastic hero. He never knew—never, indeed, had any cause to know—that somewhat grotesque dread of mirrors, and polished metal surfaces, and still water which came upon the young Parisian so early in his life, and was occasioned by the sudden decay of a beau that had once, apparently, been so remarkable. It was with an almost cruel joy—and perhaps in nearly every joy, as certainly in every pleasure, cruelty has its place—that he used to read the latter part of the book, with its really tragic, if somewhat overemphasized, account of the sorrow and despair of one who had himself lost what in others, and the world, he had most dearly valued.", "legende": "Oscar Wilde, The Picture of Dorian Gray, 1891. Public domain.", "citation": "“For years, Dorian Gray could not free himself from the influence of this book.”"},
+  {id:'la-cicero', langue:'Latin', nom:'Cicéron, De finibus',
+   titre:'De finibus bonorum et malorum',
+   soustitre:'Neque porro quisquam est qui dolorem ipsum',
+   texte:'Sed ut perspiciatis, unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam eaque ipsa, quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt, explicabo. Nemo enim ipsam voluptatem, quia voluptas sit, aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos, qui ratione voluptatem sequi nesciunt.\n\nNeque porro quisquam est, qui dolorem ipsum, quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt, ut labore et dolore magnam aliquam quaerat voluptatem.',
+   legende:'M. Tullius Cicero, De finibus bonorum et malorum, I, 32',
+   citation:'« Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam ? »'},
+  {id:'la-lorem', langue:'Latin', nom:'Lorem ipsum',
+   titre:'Lorem ipsum dolor sit amet',
+   soustitre:'Consectetur adipiscing elit, sed do eiusmod tempor',
+   texte:'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+   legende:'Lorem ipsum : faux texte dérivé de Cicéron',
+   citation:'« Duis aute irure dolor in reprehenderit in voluptate. »'},
+  {id:'glyphes', langue:'Signes', nom:'Alphabet et signes',
+   titre:'Hamburgefonstiv',
+   soustitre:'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+   texte:'abcdefghijklmnopqrstuvwxyz\nABCDEFGHIJKLMNOPQRSTUVWXYZ\n0123456789\n.,:;!?¿¡ «»‹› “”‘’ ()[]{} /|\\ -–— _ * # & @ § ¶ † • …\n€ $ £ ¥ ¢ % ‰ + − × ÷ = ≠ ± < >\nfi fl ff ffi ffl ct st Th',
+   legende:'nnonnonnnoonnn HHOHHOHHHOOHHH — rythme et approche',
+   citation:'« Rag & Bone, 1234 — 5678 »'},
+];
+const langOf = t => ({'Français':'fr', 'Littérature française':'fr', 'English':'en', 'English literature':'en', 'Latin':'la'})[t.langue] || t.langue;
+// typographie française : espaces fines insécables avant ; : ! ? » et après «
+const frTypo = x => x.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F');
+TEXTES.forEach(t => { if(langOf(t) === 'fr') ['titre','soustitre','texte','legende','citation'].forEach(k => { if(t[k]) t[k] = frTypo(t[k]); }); });
+const TBYID = Object.fromEntries(TEXTES.map(t => [t.id, t]));
+const TYPES = {titre:'Titre', soustitre:'Sous-titre', texte:'Texte courant', legende:'Légende', citation:'Citation'};
+
+/* ---------- rôles prédéfinis ---------- */
+const PRESETS = [
+  {nom:'Titre',      type:'titre',     corps:56, il:1.05, app:-10, mes:0,  poids:700},
+  {nom:'Sous-titre', type:'soustitre', corps:26, il:1.2,  app:0,   mes:0,  poids:400},
+  {nom:'Texte',      type:'texte',     corps:16, il:1.45, app:0,   mes:62, poids:400},
+  {nom:'Légende',    type:'legende',   corps:12, il:1.35, app:10,  mes:50, poids:400},
+  {nom:'Citation',   type:'citation',  corps:30, il:1.2,  app:0,   mes:36, poids:400, italique:true},
+  {nom:'Autre',      type:'soustitre', corps:20, il:1.3,  app:0,   mes:0,  poids:400},
+];
+
+/* =====================================================================
+   Fontes : SOURCES est rempli par les fichiers d'index (cas A, B, C).
+   Chaque famille reçoit un identifiant  source/nom.
+   ===================================================================== */
+const CAT = {'1':'Incises','2':'Scriptes','3':'Sérifs','4':'Slab-sérifs','5':'Sans-sérifs','6':'Expressives','7':'Hybrides','9':'Non classées'};
+const EMP = {serif:'Sérif', sans:'Sans sérif', autre:'Autres'};
+const catNum = c => (c || '9').split('_')[0];
+const catLabel = c => { if(!c) return 'Non classée'; const p = c.split('_'); return p.length > 2 ? p.slice(2).join(' ') : CAT[p[0]] || c; };
+const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+
+/* ---------- sources de fontes ----------
+   local       : fontes/fontes.js
+   Typothèque  : ../Eracom_Typotheque_v2_0/fontes.js (si le dossier est là)
+   web         : index JSON en ligne ; la première adresse qui répond est gardée */
+const SOURCES_WEB = [
+  {source:'Fontes Libres MS', urls:[
+    // raw : à jour quelques minutes après un push ; jsDelivr : copie de secours (cache jusqu'à ~12 h)
+    'https://raw.githubusercontent.com/coursweb/fontes-libres/main/fontes.json',
+    'https://cdn.jsdelivr.net/gh/coursweb/fontes-libres@main/fontes.json']},
+];
+const SOURCES_CONNUES = ['local', 'Typothèque', ...SOURCES_WEB.map(w => w.source)];
+const SRC_INFO = {'local':'Dossier fontes/ de font-selector', 'Typothèque':'Dossier Eracom_Typotheque_v2_0, à côté de font-selector', 'Fontes Libres MS':'Sélection en ligne (GitHub coursweb/fontes-libres)'};
+const SRC_ETAT = {};   // source -> ok | absente | chargement | hors ligne
+const FAM = [], BYID = {};
+function rebuildFam(){
+  FAM.length = 0; for(const k in BYID) delete BYID[k];
+  (window.SOURCES || []).forEach(src => {
+    SRC_ETAT[src.source] = 'ok';
+    (src.fontes || []).forEach(f => {
+      if(!f.styles || !f.styles.length) return;
+      const fam = {...f, id:slug(src.source) + '/' + slug(f.nom), source:src.source, base:src.base, empattement:f.empattement || 'autre'};
+      if(BYID[fam.id]) return;
+      FAM.push(fam); BYID[fam.id] = fam;
+    });
+  });
+}
+rebuildFam();
+SOURCES_CONNUES.forEach(n => { if(!SRC_ETAT[n]) SRC_ETAT[n] = SOURCES_WEB.some(w => w.source === n) ? 'chargement' : 'absente'; });
+// sources cochées (gardées dans le navigateur ; « local » par défaut)
+const ACTIVES = (() => { try{ const d = JSON.parse(localStorage.getItem('font-selector.v2')); if(d && Array.isArray(d.sourcesOn)) return new Set(d.sourcesOn); }catch(e){} return new Set(['local']); })();
+function fixActives(){
+  const dispo = Object.keys(SRC_ETAT).filter(n => SRC_ETAT[n] === 'ok');
+  if(dispo.length && ![...ACTIVES].some(n => dispo.includes(n))) ACTIVES.add(dispo[0]);
+}
+fixActives();
+const srcOn = f => ACTIVES.has(f.source) && SRC_ETAT[f.source] === 'ok';
+const famActives = () => FAM.filter(srcOn);
+// identifiant d'une famille absente (autre source, ancienne version) : même nom dans une autre source
+function resoudre(id){
+  if(!id || BYID[id]) return id;
+  const suf = id.split('/').pop(), c = FAM.filter(f => slug(f.nom) === suf);
+  return (c.find(srcOn) || c[0] || {}).id || null;
+}
+
+/* ---------- chargement des fichiers de fonte (à la demande) ---------- */
+const LOADED = {};   // clé famille|style -> {css, etat}
+function fileURL(fam, st){
+  if(/^https?:\/\//i.test(st.fichier)) return st.fichier;   // adresse absolue (Google Fonts, GitHub…)
+  const p = st.fichier.split('/').map(encodeURIComponent).join('/');
+  try{ return new URL(p, fam.base).href; }catch(e){ return fam.base + p; }
+}
+function cssFamily(fam, st){
+  const key = fam.id + '|' + st.nom;
+  let e = LOADED[key];
+  if(!e){
+    const css = 'fs-' + Object.keys(LOADED).length;
+    e = LOADED[key] = {css, etat:'charge'};
+    try{
+      const ff = new FontFace(css, `url("${fileURL(fam, st)}")`, {display:'swap'});
+      document.fonts.add(ff);
+      ff.load().then(() => { e.etat = 'ok'; }, () => { e.etat = 'erreur'; fam.erreur = true; markError(fam); });
+    }catch(err){ e.etat = 'erreur'; fam.erreur = true; }
+  }
+  return `'${e.css}', var(--f-text)`;   // apostrophes : la valeur va dans un attribut style=""
+}
+function markError(fam){
+  const li = document.querySelector(`#catlist li[data-id="${CSS.escape(fam.id)}"] .t`);
+  if(li && !li.querySelector('.err')) li.insertAdjacentHTML('beforeend', '<span class="tag err">illisible</span>');
+  if(!markError.done){ markError.done = true; status('Certains fichiers de fonte ne se chargent pas : voir le README', false); }
+}
+// graisse d'un style : la valeur du fichier, sauf si elle contredit nettement le nom
+// (ex. Cooper Hewitt : « Thin » déclaré 701). On se fie alors au nom.
+const NOMS_POIDS = [[/hair|thin/i,100],[/(extra|ultra)[ -]?light/i,200],[/light/i,300],[/semi[ -]?bold|demi/i,600],[/(extra|ultra)[ -]?bold/i,800],[/bold/i,700],[/black|heavy|ultra\b/i,900],[/medium/i,500],[/regular|roman|book|normal|text/i,400]];
+function poidsDe(s){
+  const p = s.poids || 400, n = NOMS_POIDS.find(([re]) => re.test(s.nom));
+  return n && Math.abs(n[1] - p) > 100 ? n[1] : p;
+}
+// style le plus proche d'un poids / d'une italique donnés
+function styleFor(fam, poids = 400, italique = false){
+  let best = null, bd = 1e9;
+  fam.styles.forEach(s => {
+    const d = Math.abs(poidsDe(s) - poids) + (poidsDe(s) === poids && /regular|roman|book|normal/i.test(s.nom) ? -1 : 0) + (!!s.italique !== !!italique ? 1000 : 0) + (/condens|narrow|compress|extended|wide/i.test(s.nom) ? 300 : 0);
+    if(d < bd){ bd = d; best = s; }
+  });
+  return best;
+}
+const getStyle = (fam, nom) => fam.styles.find(s => s.nom === nom);
+
+/* =====================================================================
+   État
+   ===================================================================== */
+const LS_KEY = 'font-selector.v2';
+const uid = () => Math.random().toString(36).slice(2, 9);
+function mkRole(p, famId = null){
+  const r = {id:uid(), nom:p.nom, type:p.type, fam:famId, style:null, corps:p.corps, il:p.il, app:p.app, mes:p.mes,
+             align:'left', caps:false, axes:{}, lock:false, perso:null, ouvert:false};
+  setFamily(r, famId, p);
+  return r;
+}
+function setFamily(r, famId, pref){
+  // on garde la graisse et l'italique du style actuel, sinon celles du rôle prédéfini
+  const prevFam = BYID[r.fam], prev = prevFam && r.style && getStyle(prevFam, r.style);
+  r.fam = famId;
+  const f = BYID[famId]; if(!f){ r.style = null; return; }
+  const p = pref || PRESETS.find(x => x.type === r.type) || {};
+  const cible = prev ? (prev.axes ? (r.axes.wght ?? 400) : poidsDe(prev)) : (p.poids || 400);
+  // l'italique n'est gardé que s'il était un choix : la famille précédente avait aussi des styles droits
+  // (sinon une famille tout en italique ferait passer les tirages suivants en italique)
+  const ital = prev && prevFam.styles.some(st => !st.italique) ? prev.italique : p.italique;
+  const s = styleFor(f, cible, ital);
+  r.style = s && s.nom;
+  r.axes = {};
+  const w = s && s.axes && s.axes.find(a => a.tag === 'wght');   // fonte variable : on règle l'axe de graisse
+  if(w) r.axes.wght = Math.min(w.max, Math.max(w.min, cible));
+}
+const randomFam = emp => { const l = famActives().filter(f => !emp || f.empattement === emp); return l.length ? l[Math.floor(Math.random() * l.length)].id : null; };
+function defaults(){
+  // par défaut : Titre, Texte et Légende (la légende donne la source du texte, dans la fonte du texte)
+  const texte = randomFam('sans') || randomFam();
+  const r = [mkRole(PRESETS[0], randomFam('serif') || randomFam()), mkRole(PRESETS[2], texte), mkRole(PRESETS[3], texte)];
+  return {roles:r, actif:r[0].id, texte:'fr-typo', fond:'#ffffff', encre:'#111111', gap:28, et:true,
+          filtres:{q:'', emp:'tous', lic:'tous', cat:''}, favoris:[], eleve:'', sourcesOn:[...ACTIVES]};
+}
+let S = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ const d = JSON.parse(raw), b = defaults(); return {...b, ...d, filtres:{...b.filtres, ...(d.filtres || {})}}; }
+  }catch(e){}
+  return defaults();
+}
+let saveT;
+function save(){
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){ status('Impossible d’enregistrer dans le navigateur', false); } }, 200);
+}
+function status(msg, ok = true){
+  const el = document.getElementById('status'); el.textContent = msg; el.className = ok ? 'ok' : 'err';
+  clearTimeout(status.t); status.t = setTimeout(() => { el.textContent = ''; }, ok ? 2600 : 6000);
+}
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const actif = () => S.roles.find(r => r.id === S.actif) || S.roles[0];
+const jeu = st => TBYID[st.texte] || TBYID[st.base] || TEXTES[0];
+const textFor = (r, st = S) => (st.texte === 'perso' && r.perso != null) ? r.perso : jeu(st)[r.type] ?? '';
+
+/* =====================================================================
+   Rendu d'un rôle : propriétés CSS
+   ===================================================================== */
+function roleCSS(r, famId = r.fam, k = 1){
+  const f = BYID[famId]; if(!f) return '';
+  const st = getStyle(f, r.style) || styleFor(f, (PRESETS.find(p => p.type === r.type) || {}).poids || 400);
+  const ax = st.axes ? st.axes.filter(a => (r.axes[a.tag] ?? a.defaut) != null).map(a => `'${a.tag}' ${r.axes[a.tag] ?? a.defaut}`).join(', ') : '';   // apostrophes : la valeur va dans style="" ; null : axe automatique (opsz)
+  return `font-family:${cssFamily(f, st)};font-size:${(r.corps * k).toFixed(2)}px;line-height:${r.il};letter-spacing:${r.app / 1000}em;`
+       + `${r.mes ? `max-width:${r.mes}ch;` : ''}text-align:${r.align};${r.caps ? 'text-transform:uppercase;' : ''}`
+       + `${ax ? `font-variation-settings:${ax};` : ''}`;
+}
+function styleLabel(r, famId = r.fam){ const f = BYID[famId]; if(!f) return ''; const s = getStyle(f, r.style) || styleFor(f); return s ? s.nom : ''; }
+
+/* ---------- planche ---------- */
+function plancheHTML(st, {k = 1, essai = null, edit = false, et = st.et} = {}){
+  let html = '';
+  st.roles.forEach((r, i) => {
+    const famId = (essai && essai.role === r.id) ? essai.fam : r.fam;
+    const f = BYID[famId];
+    const on = edit && r.id === st.actif;
+    const gap = i ? st.gap * k : 0;
+    html += `<div class="rb${on ? ' on' : ''}" data-role="${r.id}" style="margin-top:${gap}px">`;
+    if(!f) html += `<div class="ph">${esc(r.nom)} : choisir une fonte dans la liste</div>`;
+    else {
+      const rr = (essai && essai.role === r.id) ? {...r, style: (getStyle(f, r.style) || styleFor(f, (PRESETS.find(p => p.type === r.type) || {}).poids)).nom} : r;
+      html += `<div class="tx"${edit ? ' contenteditable="plaintext-only" spellcheck="false"' : ''} style="${roleCSS(rr, famId, k)}">${esc(textFor(r, st))}</div>`;
+    }
+    html += '</div>';
+  });
+  return `<div class="planche" style="background:${st.fond};color:${st.encre}">${html}</div>`;
+}
+
+let essai = null;
+function renderPlanche(){
+  const stage = $('#stage');
+  if(!famActives().length && !S.roles.some(r => BYID[r.fam])){ stage.innerHTML = noFontsHTML(); return; }
+  stage.innerHTML = plancheHTML(S, {essai, edit:true});
+  stage.querySelectorAll('.rb').forEach(b => {
+    const r = S.roles.find(x => x.id === b.dataset.role);
+    b.addEventListener('mousedown', () => selectRole(r.id, false));
+    const tx = b.querySelector('.tx'); if(!tx) return;
+    if(tx.contentEditable !== 'plaintext-only') tx.contentEditable = 'true';   // navigateurs sans plaintext-only
+    tx.addEventListener('focus', () => selectRole(r.id, false));
+    tx.addEventListener('input', () => {
+      if(S.texte !== 'perso'){ S.roles.forEach(x => { x.perso = textFor(x); }); S.base = S.texte; S.texte = 'perso'; $('#s-texte').value = 'perso'; }
+      r.perso = tx.innerText.replace(/\n$/, ''); save(); renderPersoMarks();
+    });
+    tx.addEventListener('paste', e => { if(tx.contentEditable === 'true'){ e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); } });
+  });
+}
+function selectRole(id, rerenderPlanche = true){
+  if(S.actif === id) return;
+  // pas de nouveau rendu des cartes : un clic sur un de leurs boutons doit aboutir
+  S.actif = id; save(); renderCat();
+  document.querySelectorAll('#roles .role').forEach(el => el.classList.toggle('on', el.dataset.id === id));
+  document.querySelectorAll('#stage .rb').forEach(b => b.classList.toggle('on', b.dataset.role === id));
+}
+function noFontsHTML(){
+  return `<div class="planche" style="background:#fff"><h3 style="font-family:var(--f-head);font-weight:600;margin-top:0">Aucune fonte disponible</h3>
+  <p>Aucune source de fontes n\u2019est cochée ou disponible (liste « Fontes », à droite). Pour proposer des fontes locales :</p>
+  <ol><li>déposer des fichiers de fonte (.woff2, .woff, .otf, .ttf) dans le dossier <code>fontes/</code> ;</li>
+  <li>lancer <code>python3 outils/maj-fontes.py</code> dans le dossier font-selector ;</li>
+  <li>recharger la page.</li></ol></div>`;
+}
+
+
+/* =====================================================================
+   Colonne des rôles
+   ===================================================================== */
+const ALIGN = [['left','Gauche'],['center','Centre'],['right','Droite'],['justify','Justifié']];
+function rangeRow(lbl, k, min, max, step, val, fmt){
+  return `<span>${lbl}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><span class="v" data-v="${k}">${fmt(val)}</span>`;
+}
+const FMT = {corps:v => v + ' px', il:v => (+v).toFixed(2), app:v => (v > 0 ? '+' : '') + v, mes:v => +v ? v + ' ch' : 'libre'};
+// valeurs par défaut d'un rôle : le rôle prédéfini du même nom, sinon du même type de texte
+const presetDe = r => PRESETS.find(p => p.nom === r.nom) || PRESETS.find(p => p.type === r.type) || PRESETS[5];
+function renderRoles(){
+  const box = $('#roles');
+  box.innerHTML = S.roles.map((r, i) => {
+    const f = BYID[r.fam];
+    const st = f && (getStyle(f, r.style) || null);
+    return `<div class="role${r.id === S.actif ? ' on' : ''}" data-id="${r.id}">
+      <div class="rh">
+        <input class="rn" value="${esc(r.nom)}" aria-label="Nom du rôle">
+        <button class="btn icon" data-a="rand" title="Une autre fonte au hasard pour ce rôle (parmi les fontes filtrées)">${ico('refresh')}</button>
+        <button class="btn icon lock${r.nomono ? ' on' : ''}" data-a="nomono" title="Texte courant : seulement des fontes de labeur (sans monospaces, incises, scriptes ni expressives)">${ico('book-open')}</button>
+        <button class="btn icon lock${r.lock ? ' on' : ''}" data-a="lock" title="Verrouiller : « Au hasard » ne change pas ce rôle">${ico(r.lock ? 'lock' : 'unlock')}</button>
+        <button class="btn icon" data-a="up" title="Monter" ${i ? '' : 'disabled'}>${ico('arrow-up')}</button>
+        <button class="btn icon" data-a="down" title="Descendre" ${i < S.roles.length - 1 ? '' : 'disabled'}>${ico('arrow-down')}</button>
+        <button class="btn icon danger" data-a="del" title="Supprimer le rôle" ${S.roles.length > 1 ? '' : 'disabled'}>${ico('trash')}</button>
+      </div>
+      <div class="rf">${f ? `<b style="font-family:${cssFamily(f, st || styleFor(f))}${st && st.axes && r.axes.wght != null ? `;font-variation-settings:'wght' ${r.axes.wght}` : ''}">${esc(f.nom)}</b> <span class="tag">${esc(catLabel(f.classement))}</span>${f.licence === 'Lib' ? '<span class="tag lib">libre</span>' : ''}` : '<span class="none">aucune fonte</span>'}</div>
+      <div class="rs">
+        <span>Style</span><select data-k="style">${f ? f.styles.map(s => `<option${s.nom === r.style ? ' selected' : ''}>${esc(s.nom)}</option>`).join('') : '<option>—</option>'}</select>
+        ${rangeRow('Corps', 'corps', 6, 160, 1, r.corps, FMT.corps)}
+        ${st && st.axes ? st.axes.map(a => `<span>${esc(a.tag)}</span><input type="range" data-ax="${esc(a.tag)}" min="${a.min}" max="${a.max}" step="${a.max - a.min > 20 ? 1 : 0.1}" value="${r.axes[a.tag] ?? a.defaut ?? a.min}"><span class="v" data-va="${esc(a.tag)}">${r.axes[a.tag] ?? a.defaut ?? 'auto'}</span>`).join('') : ''}
+      </div>
+      <details${r.ouvert ? ' open' : ''}><summary>Réglages</summary>
+        <div class="rs">
+          ${rangeRow('Interligne', 'il', 0.8, 2.2, 0.05, r.il, FMT.il)}
+          ${rangeRow('Approche', 'app', -80, 250, 5, r.app, FMT.app)}
+          ${rangeRow('Mesure', 'mes', 0, 100, 1, r.mes, FMT.mes)}
+          <span>Aligner</span><div class="seg">${ALIGN.map(([v, l]) => `<button data-align="${v}" class="${r.align === v ? 'on' : ''}" title="${l}">${l.slice(0, 4)}</button>`).join('')}</div>
+          <span>Texte</span><select data-k="type">${Object.entries(TYPES).map(([v, l]) => `<option value="${v}"${v === r.type ? ' selected' : ''}>${l}</option>`).join('')}</select>
+          <span></span><label style="grid-column:2/4;display:flex;gap:5px;align-items:center"><input type="checkbox" data-k="caps"${r.caps ? ' checked' : ''}> Capitales</label>
+          <span></span><button class="btn small reset" data-a="reset" title="Remettre interligne, approche, mesure, alignement et capitales aux valeurs par défaut du rôle">${ico('x')} Valeurs par défaut</button>
+        </div>
+      </details>
+      <div class="perso" data-perso="${r.id}"></div>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.role').forEach(el => {
+    const r = S.roles.find(x => x.id === el.dataset.id);
+    el.querySelectorAll('.rh, .rf').forEach(h => h.addEventListener('click', e => { if(e.target.tagName !== 'BUTTON') selectRole(r.id); }));
+    el.addEventListener('focusin', () => selectRole(r.id));
+    el.querySelector('.rn').oninput = e => { r.nom = e.target.value; save(); renderPlanche(); renderCatHead(); };
+    el.querySelector('details').ontoggle = e => { r.ouvert = e.target.open; save(); };
+    el.querySelectorAll('input[type=range][data-k]').forEach(inp => {
+      inp.oninput = () => {
+        const k = inp.dataset.k; r[k] = +inp.value; el.querySelector(`[data-v="${k}"]`).textContent = FMT[k](r[k]); save(); renderPlanche();
+      };
+      // double-clic sur un curseur : sa valeur par défaut
+      inp.ondblclick = () => { const k = inp.dataset.k; r[k] = presetDe(r)[k]; inp.value = r[k]; el.querySelector(`[data-v="${k}"]`).textContent = FMT[k](r[k]); save(); renderPlanche(); };
+      inp.title = 'Double-clic : valeur par défaut';
+    });
+    el.querySelectorAll('input[data-ax]').forEach(inp => inp.oninput = () => {
+      r.axes[inp.dataset.ax] = +inp.value; el.querySelector(`[data-va="${CSS.escape(inp.dataset.ax)}"]`).textContent = inp.value; save(); renderPlanche();
+    });
+    el.querySelector('select[data-k=style]').onchange = e => { r.style = e.target.value; r.axes = {}; save(); renderRoles(); renderPlanche(); };
+    el.querySelector('select[data-k=type]').onchange = e => { r.type = e.target.value; save(); renderPlanche(); };
+    el.querySelector('input[data-k=caps]').onchange = e => { r.caps = e.target.checked; save(); renderPlanche(); };
+    el.querySelectorAll('[data-align]').forEach(b => b.onclick = () => { r.align = b.dataset.align; el.querySelectorAll('[data-align]').forEach(x => x.classList.toggle('on', x === b)); save(); renderPlanche(); });
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const i = S.roles.indexOf(r), a = b.dataset.a;
+      if(a === 'lock') r.lock = !r.lock;
+      if(a === 'reset'){ const p = presetDe(r); Object.assign(r, {il:p.il, app:p.app, mes:p.mes, align:'left', caps:false}); status(r.nom + ' : valeurs par défaut'); }
+      if(a === 'nomono'){ r.nomono = !r.nomono; S.actif = r.id; status(r.nomono ? r.nom + ' : fontes de texte courant seulement' : r.nom + ' : toutes les fontes'); }
+      if(a === 'rand'){
+        filtresIgnores = false;
+        const l = candidats(sideFor(r), r);
+        if(!l.length){ status('Aucune autre fonte possible pour ce rôle', false); return; }
+        setFamily(r, l[Math.floor(Math.random() * l.length)].id); S.actif = r.id;
+        if(filtresIgnores) status('Filtres de la liste ignorés : ils ne laissaient aucune fonte pour ce rôle', false);
+      }
+      if(a === 'up' && i > 0) [S.roles[i-1], S.roles[i]] = [S.roles[i], S.roles[i-1]];
+      if(a === 'down' && i < S.roles.length - 1) [S.roles[i+1], S.roles[i]] = [S.roles[i], S.roles[i+1]];
+      if(a === 'del'){ S.roles.splice(i, 1); if(S.actif === r.id) S.actif = S.roles[Math.max(0, i-1)].id; }
+      save(); renderAll();
+    });
+  });
+  renderPersoMarks();
+  $('#addchips').innerHTML = PRESETS.map((p, i) => `<button class="chip" data-p="${i}">+ ${esc(p.nom)}</button>`).join('');
+  $('#addchips').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const p = PRESETS[+b.dataset.p], ref = actif();
+    const r = mkRole(p, ref ? ref.fam : randomFam());
+    if(S.texte === 'perso') r.perso = jeu({texte:S.base})[r.type];
+    S.roles.push(r); S.actif = r.id; save(); renderAll();
+  });
+}
+function renderPersoMarks(){
+  document.querySelectorAll('[data-perso]').forEach(el => {
+    const r = S.roles.find(x => x.id === el.dataset.perso);
+    const mod = r && S.texte === 'perso' && r.perso != null && r.perso !== jeu({texte:S.base})[r.type];
+    el.innerHTML = mod ? `✎ texte personnel <button class="btn icon" title="Revenir au texte d'exemple">↺</button>` : '';
+    el.style.display = mod ? '' : 'none';
+    if(mod) el.querySelector('button').onclick = () => { r.perso = jeu({texte:S.base})[r.type]; save(); renderPlanche(); renderPersoMarks(); };
+  });
+}
+
+/* =====================================================================
+   Liste des fontes
+   ===================================================================== */
+/* ---------- mode « Serif vs. Sans » ----------
+   Les deux premiers rôles forment la paire : l'un en sérif, l'autre en sans.
+   Les rôles suivants suivent le titre (sous-titre, citation…) ou le texte (texte, légende). */
+const EMPV = e => e === 'serif' || e === 'sans';
+const opp = e => e === 'serif' ? 'sans' : 'serif';
+const empOf = r => BYID[r && r.fam]?.empattement;
+const groupe = r => { const [A, B] = S.roles; return r === A ? 'A' : r === B ? 'B' : (['texte','legende'].includes(r.type) ? 'B' : 'A'); };
+// empattement imposé à un rôle quand on change sa fonte, les autres restant fixes
+function sideFor(r){
+  if(!S.contraste || S.roles.length < 2 || !r) return null;
+  const g = groupe(r), autre = g === 'A' ? S.roles[1] : S.roles[0];
+  const e = empOf(autre);
+  return EMPV(e) ? opp(e) : (g === 'A' ? 'serif' : 'sans');
+}
+// répartition pour un tirage de toute la paire : verrous, puis sens actuel, puis titre sérif / texte sans
+function pairSides(){
+  const [A, B] = S.roles, ea = empOf(A), eb = empOf(B);
+  if(A.lock && EMPV(ea)) return {A:ea, B:opp(ea)};
+  if(B.lock && EMPV(eb)) return {A:opp(eb), B:eb};
+  if(EMPV(ea) && EMPV(eb) && ea !== eb) return {A:ea, B:eb};
+  return {A:'serif', B:'sans'};
+}
+const pick = (l, sauf) => { const m = l.filter(f => f.id !== sauf); const c = m.length ? m : l; return c.length ? c[Math.floor(Math.random() * c.length)].id : null; };
+// tire les rôles non verrouillés ; avec seulementFaux, ne change que ceux qui ne respectent pas la paire
+function tirage(seulementFaux = false){
+  const sides = S.contraste && S.roles.length >= 2 ? pairSides() : null;
+  let n = 0;
+  S.roles.forEach(r => {
+    if(r.lock) return;
+    const side = sides ? sides[groupe(r)] : null;
+    if(seulementFaux && (!side || empOf(r) === side)) return;
+    const l = seulementFaux ? filtered(side, r) : candidats(side, r);
+    const id = pick(l.length ? l : filtered(side, r, true), seulementFaux ? null : r.fam);
+    if(id){ setFamily(r, id); n++; }
+  });
+  return n;
+}
+
+// monospace : champ « mono » de l'index (chasse fixe dans le fichier), sinon d'après le nom ou la catégorie
+// (la chasse fixe déclarée dans les fichiers est souvent absente : on garde aussi le nom et la catégorie Slab Monos)
+const isMono = f => !!f.mono || /mono|code|courier|ocr|typewriter/i.test(f.nom) || f.classement === '4.2_Slab_Monos';
+// « texte courant » (icône livre) : ni monospace, ni incise (1), scripte (2) ou expressive (6)
+// familles dont le nom signale un dessin de titrage ou d'effet : exclues du texte courant (liste modifiable)
+const MOTS_EXCLUS_TEXTE = /shadow|outline|inline|open ?face|shaded|stencil|picto|\bicons?\b|symbol|ornament|dingbat|colou?r|display|headline|poster|plakat|titling|\bcaps\b|swash|\bdeco\b|italic|oblique/i;
+// champ « texte » de l'index : true = toujours acceptée en texte courant, false = toujours écartée (prioritaire)
+const pourTexte = f => typeof f.texte === 'boolean' ? f.texte
+  : !isMono(f) && !['1','2','6'].includes(catNum(f.classement)[0]) && !MOTS_EXCLUS_TEXTE.test(f.nom);
+// candidats pour un tirage : les filtres de la liste d'abord ; s'ils ne laissent rien,
+// on les ignore (en gardant sources, sérif/sans et texte courant) et on le signale
+let filtresIgnores = false;
+function candidats(side, r){
+  const l = filtered(side, r).filter(f => f.id !== r.fam);
+  if(l.length) return l;
+  const l2 = filtered(side, r, true).filter(f => f.id !== r.fam);
+  if(l2.length) filtresIgnores = true;
+  return l2;
+}
+function filtered(side = sideFor(actif()), r = actif(), sansListe = false, avecInactives = false){
+  const fl = sansListe ? {q:'', emp:'tous', lic:'tous', cat:''} : S.filtres, q = fl.q.trim().toLowerCase();
+  return FAM.filter(f =>
+    (!q || f.nom.toLowerCase().includes(q)) &&
+    (avecInactives || !r || !r.nomono || pourTexte(f)) &&
+    (side ? f.empattement === side : (fl.emp === 'tous' || f.empattement === fl.emp)) &&
+    (fl.lic === 'tous' || f.licence === fl.lic) &&
+    srcOn(f) &&
+    (!fl.cat || f.classement === fl.cat || catNum(f.classement)[0] === fl.cat)
+  ).sort((a, b) => {
+    const na = catNum(a.classement).split('.').map(Number), nb = catNum(b.classement).split('.').map(Number);
+    return (na[0] - nb[0]) || ((na[1] || 0) - (nb[1] || 0)) || a.nom.localeCompare(b.nom, 'fr');
+  });
+}
+function renderFilters(){
+  const fl = S.filtres;
+  $('#q').value = fl.q;
+  $('#f-emp').innerHTML = [['tous','Toutes'], ...Object.entries(EMP)].map(([k, v]) => `<button class="chip${fl.emp === k ? ' on' : ''}" data-v="${k}"${S.contraste ? ' disabled title="Imposé par « Serif vs. Sans »"' : ''}>${v}</button>`).join('');
+  $('#f-lic').innerHTML = [['tous','Toutes licences'], ['Lib','Libres'], ['Pro','Commerciales']].map(([k, v]) => `<button class="chip${fl.lic === k ? ' on' : ''}" data-v="${k}">${v}</button>`).join('');
+  const cats = [...new Set(FAM.map(f => f.classement).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', {numeric:true}));
+  let opts = '<option value="">Toutes les catégories</option>';
+  Object.entries(CAT).forEach(([n, lbl]) => {
+    const subs = cats.filter(c => catNum(c)[0] === n);
+    if(n === '9'){ if(FAM.some(f => !f.classement)) opts += `<option value="9"${fl.cat === '9' ? ' selected' : ''}>Non classées</option>`; return; }
+    if(!subs.length) return;
+    opts += `<option value="${n}"${fl.cat === n ? ' selected' : ''}>${n}. ${lbl}</option>`;
+    if(subs.length > 1 || catNum(subs[0]).includes('.')) subs.forEach(c => opts += `<option value="${c}"${fl.cat === c ? ' selected' : ''}> ${catNum(c)} ${esc(catLabel(c))}</option>`);
+  });
+  $('#f-cat').innerHTML = opts;
+  $('#f-emp').querySelectorAll('button').forEach(b => b.onclick = () => { fl.emp = b.dataset.v; save(); renderFilters(); renderCat(); });
+  $('#f-lic').querySelectorAll('button').forEach(b => b.onclick = () => { fl.lic = b.dataset.v; save(); renderFilters(); renderCat(); });
+}
+function renderCatHead(){ const el = $('#catrole'); if(!el) return; const r = actif(), sd = sideFor(r); el.textContent = r ? '→ ' + r.nom + (sd ? ' · ' + EMP[sd].toLowerCase() : '') + (r.nomono ? ' · texte courant' : '') : ''; }
+let io;
+function renderCat(){
+  renderCatHead();
+  const r = actif(), list = filtered(sideFor(r), r, false, true);
+  // « Texte courant » actif : les fontes écartées restent visibles, mais inactives
+  const inactive = f => !!(r && r.nomono && !pourTexte(f));
+  const used = {}; S.roles.forEach(x => { if(x.fam) (used[x.fam] = used[x.fam] || []).push(x.nom); });
+  let html = '', grp = '';
+  const multi = [...ACTIVES].filter(n => SRC_ETAT[n] === 'ok').length > 1;
+  list.forEach(f => {
+    const g = catNum(f.classement)[0];
+    if(g !== grp){ grp = g; html += `<li class="grp">${g === '9' ? '' : g + '. '}${CAT[g] || ''}</li>`; }
+    const nst = f.styles.length, vari = f.styles.some(s => s.axes);
+    html += `<li data-id="${esc(f.id)}" class="${r && r.fam === f.id ? 'cur' : ''}${inactive(f) ? ' inactif' : ''}"${inactive(f) ? ' title="Écartée par « Texte courant »"' : ''}>
+      <div class="t"><span>${esc(catLabel(f.classement))}</span><span class="sp"></span>${(used[f.id] || []).map(n => `<span class="tag role">${esc(n)}</span>`).join('')}${f.licence === 'Lib' ? '<span class="tag lib">libre</span>' : ''}<span class="tag">${vari ? 'variable' : nst + ' style' + (nst > 1 ? 's' : '')}</span>${multi ? `<span class="tag">${esc(f.source)}</span>` : ''}${f.erreur ? '<span class="tag err">illisible</span>' : ''}</div>
+      <div class="smp" data-smp>${esc(f.nom)}</div></li>`;
+  });
+  $('#catlist').innerHTML = famActives().length ? (html || '<li class="grp">Aucune fonte ne correspond.</li>') : '<li class="vide">Aucune fonte disponible.</li>';
+  const nIn = list.filter(inactive).length;
+  $('#catn').textContent = famActives().length ? `${list.length} famille${list.length > 1 ? 's' : ''} sur ${famActives().length}` + (nIn ? ` · ${nIn} inactive${nIn > 1 ? 's' : ''} (texte courant)` : '') : '';
+  // les fontes de la liste ne sont chargées que lorsqu'elles deviennent visibles
+  if(io) io.disconnect();
+  io = new IntersectionObserver(ents => ents.forEach(en => {
+    if(!en.isIntersecting) return;
+    const li = en.target, f = BYID[li.dataset.id];
+    li.querySelector('[data-smp]').style.fontFamily = cssFamily(f, styleFor(f, 400));
+    io.unobserve(li);
+  }), {root:$('#catlist'), rootMargin:'200px'});
+  $('#catlist').querySelectorAll('li[data-id]').forEach(li => {
+    io.observe(li);
+    if(li.classList.contains('inactif')) return;   // ni essai au survol, ni choix
+    li.onmouseenter = () => { const a = actif(); if(!a) return; essai = {role:a.id, fam:li.dataset.id}; renderPlanche(); };
+    li.onmouseleave = () => { essai = null; renderPlanche(); };
+    li.onclick = () => choisir(li.dataset.id);
+  });
+}
+function choisir(famId, scroll = false){
+  const r = actif(); if(!r) return;
+  setFamily(r, famId); essai = null; save();
+  renderRoles(); renderPlanche(); renderCat();
+  if(scroll){ const li = $(`#catlist li[data-id="${CSS.escape(famId)}"]`); if(li) li.scrollIntoView({block:'nearest'}); }
+}
+
+/* =====================================================================
+   Barre d'outils
+   ===================================================================== */
+function renderToolbar(){
+  const groups = {};
+  TEXTES.forEach(t => (groups[t.langue] = groups[t.langue] || []).push(t));
+  $('#s-texte').innerHTML = Object.entries(groups).map(([l, ts]) => `<optgroup label="${esc(l)}">${ts.map(t => `<option value="${t.id}">${esc(t.nom)}</option>`).join('')}</optgroup>`).join('')
+    + '<optgroup label="Personnel"><option value="perso">✎ Mon texte</option></optgroup>';
+  $('#s-texte').value = S.texte;
+  $('#c-fond').value = S.fond; $('#c-encre').value = S.encre;
+  $('#b-contraste').classList.toggle('primary', !!S.contraste);
+  $('#r-gap').value = S.gap; $('#v-gap').textContent = S.gap + ' px';
+}
+function bindToolbar(){
+  $('#s-texte').onchange = e => {
+    const v = e.target.value;
+    if(v === 'perso'){ if(S.texte !== 'perso'){ S.base = S.texte; S.roles.forEach(r => { if(r.perso == null) r.perso = textFor(r); }); } status('Clique dans l’aperçu pour écrire ton texte'); }
+    S.texte = v; save(); renderPlanche(); renderPersoMarks();
+  };
+  $('#b-rtexte').onclick = () => {
+    const cur = TBYID[S.texte === 'perso' ? S.base : S.texte];
+    let l = TEXTES.filter(t => (!cur || t.langue === cur.langue) && t.id !== (cur && cur.id));
+    if(!l.length) l = TEXTES.filter(t => t.id !== (cur && cur.id));
+    const t = l[Math.floor(Math.random() * l.length)];
+    S.texte = t.id; S.base = t.id; $('#s-texte').value = t.id; save(); renderPlanche(); renderPersoMarks();
+    status(t.nom);
+  };
+  $('#c-fond').oninput = e => { S.fond = e.target.value; save(); renderPlanche(); };
+  $('#c-encre').oninput = e => { S.encre = e.target.value; save(); renderPlanche(); };
+  $('#b-invert').onclick = () => { [S.fond, S.encre] = [S.encre, S.fond]; save(); renderToolbar(); renderPlanche(); };
+  $('#r-gap').oninput = e => { S.gap = +e.target.value; $('#v-gap').textContent = S.gap + ' px'; save(); renderPlanche(); };
+  $('#b-swap').onclick = () => {
+    if(S.roles.length < 2) return;
+    const [a, b] = S.roles, fa = a.fam, fb = b.fam;
+    setFamily(a, fb); setFamily(b, fa); save(); renderAll();
+  };
+  $('#b-rand').onclick = () => {
+    filtresIgnores = false;
+    if(!tirage()) status('Aucune fonte possible (ou rôles verrouillés)', false);
+    else if(filtresIgnores) status('Filtres de la liste ignorés pour certains rôles : ils ne laissaient aucune fonte', false);
+    save(); renderAll();
+  };
+  $('#b-contraste').onclick = () => {
+    S.contraste = !S.contraste;
+    if(S.contraste){
+      if(S.roles.length < 2) status('Il faut au moins deux rôles', false);
+      else { const n = tirage(true); status(n ? `Paire sérif / sans : ${n} fonte${n > 1 ? 's' : ''} remplacée${n > 1 ? 's' : ''}` : 'Paire sérif / sans imposée'); }
+    }
+    save(); renderAll(); renderFilters(); renderCat();
+  };
+  const focus = on => { document.body.classList.toggle('focus', on); $('#b-focus').classList.toggle('primary', on); $('#b-focus').textContent = on ? '× Focus' : 'Focus'; if(on) status(''); };
+  $('#b-focus').onclick = () => focus(!document.body.classList.contains('focus'));
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && document.body.classList.contains('focus')) focus(false); });
+  $('#b-rand2').onclick = () => $('#b-rand').click();
+  $('#aide .fermer').onclick = () => $('#aide').close();
+  $('#aide').addEventListener('click', e => { if(e.target.id === 'aide') e.target.close(); });   // clic hors de la fenêtre
+  $('#b-save').onclick = saveFav;
+  $('#q').oninput = e => { S.filtres.q = e.target.value; save(); renderCat(); };
+  $('#f-cat').onchange = e => { S.filtres.cat = e.target.value; save(); renderCat(); };
+  document.addEventListener('keydown', e => {
+    if(!$('#v-comp').classList.contains('on')) return;
+    const ae = document.activeElement;
+    if(['INPUT','TEXTAREA','SELECT'].includes(ae.tagName) || ae.isContentEditable) return;
+    if(e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const l = filtered(); if(!l.length) return;
+    const r = actif(); const i = l.findIndex(f => f.id === r.fam);
+    const j = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length;
+    choisir(l[j].id, true);
+  });
+}
+
+/* =====================================================================
+   Favoris
+   ===================================================================== */
+const snapshot = () => JSON.parse(JSON.stringify({
+  roles:S.roles.map(({lock, ouvert, ...r}) => r), texte:S.texte, base:S.base, fond:S.fond, encre:S.encre, gap:S.gap
+}));
+const famName = id => BYID[id]?.nom || (id ? id.split('/').pop() + ' (absente)' : '—');
+const favName = st => [...new Set(st.roles.map(r => r.fam && famName(r.fam)).filter(Boolean))].join(' + ') || 'Sans titre';
+function saveFav(){
+  const st = snapshot();
+  S.favoris.unshift({id:uid(), nom:favName(st), note:'', date:new Date().toISOString(), ...st});
+  save(); renderFavCount();
+  // retour visuel : bouton coloré quelques secondes + message en bas de l'écran
+  const b = $('#b-save');
+  b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok');
+  clearTimeout(saveFav.t); saveFav.t = setTimeout(() => b.classList.remove('ok'), 2500);
+  toast(`Ajouté aux favoris : ${S.favoris[0].nom}`, 'Voir les favoris', () => tab('fav'));
+}
+function toast(msg, action, fn){
+  const t = $('#toast');
+  t.innerHTML = `${ico('heart')} <span>${esc(msg)}</span>` + (action ? ` <button class="btn small">${esc(action)}</button>` : '');
+  if(action) t.querySelector('button').onclick = () => { t.classList.remove('on'); fn(); };
+  t.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3500);
+}
+function renderFavCount(){ $('#favcount').textContent = S.favoris.length ? S.favoris.length : ''; }
+const fdate = iso => new Date(iso).toLocaleDateString('fr-CH', {day:'numeric', month:'short', year:'numeric'});
+function renderFav(){
+  const g = $('#favgrid');
+  if(!S.favoris.length){ g.innerHTML = '<div class="empty" style="grid-column:1/-1">Aucun favori pour l’instant. Dans « Select », clique sur Enregistrer.</div>'; return; }
+  g.innerHTML = S.favoris.map(fv => `<div class="fav" data-id="${fv.id}">
+    <div class="mini" title="Recharger dans Select">${plancheHTML(fv, {et:false})}</div>
+    <div class="fb">
+      <input class="fn" value="${esc(fv.nom)}" aria-label="Nom du favori">
+      <div class="fl">${fv.roles.map(r => `<span>${esc(r.nom)} :</span> ${esc(famName(r.fam))} ${esc(r.style || '')} <span>${r.corps} px</span>`).join('<br>')}</div>
+      <textarea placeholder="Pourquoi cette combinaison ? Pour quel projet ?">${esc(fv.note)}</textarea>
+      <div class="acts">
+        <button class="btn small" data-a="load">Charger</button>
+        <button class="btn small danger" data-a="del">${ico('trash')} Supprimer</button>
+        <span class="date">${fdate(fv.date)}</span>
+      </div>
+    </div></div>`).join('');
+  g.querySelectorAll('.fav').forEach(el => {
+    const fv = S.favoris.find(x => x.id === el.dataset.id);
+    el.querySelector('.fn').oninput = e => { fv.nom = e.target.value; save(); };
+    el.querySelector('textarea').oninput = e => { fv.note = e.target.value; save(); };
+    const load = () => {
+      S.roles = fv.roles.map(r => ({...r, id:uid(), lock:false, ouvert:false, fam:BYID[r.fam] ? r.fam : null}));
+      S.actif = S.roles[0].id; Object.assign(S, {texte:fv.texte, base:fv.base, fond:fv.fond, encre:fv.encre, gap:fv.gap});
+      save(); tab('comp'); renderAll(); status('Favori chargé');
+    };
+    el.querySelector('.mini').onclick = load;
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      if(b.dataset.a === 'load') load();
+      if(b.dataset.a === 'del' && confirm(`Supprimer « ${fv.nom} » ?`)){ S.favoris = S.favoris.filter(x => x !== fv); save(); renderFav(); renderFavCount(); }
+    });
+  });
+}
+
+/* =====================================================================
+   Export
+   ===================================================================== */
+function recap(st){
+  const t = st.texte === 'perso' ? 'texte personnel' : jeu(st).nom;
+  return st.roles.map(r => {
+    const f = BYID[r.fam];
+    return `${r.nom} : ${f ? f.nom + ' ' + (r.style || '') : '—'} · ${r.corps}/${Math.round(r.corps * r.il)} px`
+      + (r.app ? ` · approche ${r.app > 0 ? '+' : ''}${r.app}` : '') + (r.mes ? ` · ${r.mes} signes` : '')
+      + (f ? ` · ${catLabel(f.classement)} · ${f.licence === 'Lib' ? 'libre' : f.licence === 'Pro' ? 'licence commerciale' : 'licence ?'}` : '');
+  }).join('\n') + `\nTexte : ${t}` + (S.eleve ? `\n— ${S.eleve}` : '');
+}
+const relURL = u => { const here = new URL('.', location.href).href; return u.startsWith(here) ? u.slice(here.length).split('/').map(decodeURIComponent).join('/') : u; };
+const FMTS = {woff2:'woff2', woff:'woff', otf:'opentype', ttf:'truetype'};
+function cssExport(st){
+  const faces = new Map(), rules = [];
+  st.roles.forEach(r => {
+    const f = BYID[r.fam]; if(!f) return;
+    const s = getStyle(f, r.style) || styleFor(f);
+    const key = f.id + '|' + s.nom;
+    if(!faces.has(key)){
+      const ext = s.fichier.split('.').pop().toLowerCase();
+      faces.set(key, `@font-face {\n  font-family: "${f.nom}";\n  src: url("${relURL(fileURL(f, s))}") format("${FMTS[ext] || ext}");\n`
+        + (s.axes ? s.axes.filter(a => a.tag === 'wght').map(a => `  font-weight: ${a.min} ${a.max};\n`).join('') : `  font-weight: ${poidsDe(s)};\n`)
+        + `  font-style: ${s.italique ? 'italic' : 'normal'};\n  font-display: swap;\n}`);
+    }
+    const generic = f.empattement === 'serif' ? 'serif' : f.empattement === 'sans' ? 'sans-serif' : (/mono/i.test(f.nom) ? 'monospace' : 'serif');
+    const ax = s.axes ? s.axes.filter(a => (r.axes[a.tag] ?? a.defaut) != null).map(a => `"${a.tag}" ${r.axes[a.tag] ?? a.defaut}`).join(', ') : '';
+    rules.push(`/* ${r.nom} */\n.${slug(r.nom) || 'role'} {\n  font-family: "${f.nom}", ${generic};\n  font-weight: ${s.axes ? (r.axes.wght ?? poidsDe(s)) : poidsDe(s)};\n  font-style: ${s.italique ? 'italic' : 'normal'};\n`
+      + `  font-size: ${r.corps}px;\n  line-height: ${r.il};\n` + (r.app ? `  letter-spacing: ${r.app / 1000}em;\n  /* avec letter-spacing, les navigateurs coupent les ligatures : on les réactive */\n  font-feature-settings: "liga" 1, "clig" 1;\n` : '')
+      + (r.mes ? `  max-width: ${r.mes}ch;\n` : '') + (r.align !== 'left' ? `  text-align: ${r.align};\n` : '')
+      + (r.caps ? '  text-transform: uppercase;\n' : '') + (ax ? `  font-variation-settings: ${ax};\n` : '') + '}');
+  });
+  return `/* font-selector${S.eleve ? ' · ' + S.eleve : ''} · ${new Date().toLocaleDateString('fr-CH')} */\n\n`
+    + [...faces.values()].join('\n\n') + '\n\n' + rules.join('\n\n')
+    + `\n\nbody { background: ${st.fond}; color: ${st.encre}; }\n`;
+}
+function download(name, text, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const copy = (txt, msg) => navigator.clipboard.writeText(txt).then(() => status(msg), () => status('Copie impossible', false));
+
+function sheetHTML(st, titre, note){
+  return `<div class="sheet">
+    <h1>${esc(titre)}</h1>
+    <div class="meta">${S.eleve ? esc(S.eleve) + ' · ' : ''}${fdate(st.date || new Date().toISOString())} · font-selector, typothèque Eracom</div>
+    ${plancheHTML(st, {et:false, k:.8})}
+    <table><tr><th>Rôle</th><th>Fonte</th><th>Corps / interligne</th><th>Catégorie</th><th>Licence</th></tr>
+    ${st.roles.map(r => { const f = BYID[r.fam]; return `<tr><td>${esc(r.nom)}</td><td>${esc(famName(r.fam))} ${esc(r.style || '')}</td><td>${r.corps}/${Math.round(r.corps * r.il)} px</td><td>${f ? esc(catLabel(f.classement)) : ''}</td><td>${f ? (f.licence === 'Lib' ? 'libre' : f.licence === 'Pro' ? 'commerciale' : '?') : ''}</td></tr>`; }).join('')}
+    </table>
+    ${note !== null ? `<div class="note">${esc(note) || '&nbsp;'}</div>` : ''}
+  </div>`;
+}
+function printSheets(html){
+  $('#print').innerHTML = html;
+  document.fonts.ready.then(() => setTimeout(() => window.print(), 100));
+}
+function printFav(){
+  if(!S.favoris.length){ status('Aucun favori à imprimer', false); return; }
+  printSheets(S.favoris.map(fv => sheetHTML(fv, fv.nom, fv.note)).join(''));
+}
+
+/* ---------- onglets & boutons d'export ---------- */
+function tab(t){
+  document.body.dataset.tab = t;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t));
+  if(t === 'fav') renderFav();
+  if(t === 'exp'){ $('#curtxt').textContent = recap(snapshot()); $('#curcss').textContent = cssExport(snapshot()); }
+}
+function bindExport(){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
+  $('#eleve').value = S.eleve;
+  $('#eleve').oninput = e => { S.eleve = e.target.value; save(); $('#curtxt').textContent = recap(snapshot()); $('#curcss').textContent = cssExport(snapshot()); };
+  $('#b-copytxt').onclick = () => copy(recap(snapshot()), 'Résumé copié');
+  $('#b-copycss').onclick = () => copy(cssExport(snapshot()), 'CSS copié');
+  $('#b-dlcss').onclick = () => { download(`${slug(favName(snapshot())) || 'composition'}.css`, cssExport(snapshot()), 'text/css'); status('CSS téléchargé'); };
+  $('#b-printcur').onclick = () => printSheets(sheetHTML(snapshot(), favName(snapshot()), null));
+  $('#b-json').onclick = () => {
+    if(!S.favoris.length){ status('Aucun favori à exporter', false); return; }
+    const d = {app:'font-selector', version:2, eleve:S.eleve, exporte:new Date().toISOString(), favoris:S.favoris};
+    download(`favoris-${slug(S.eleve || 'font-selector')}.json`, JSON.stringify(d, null, 2), 'application/json'); status('JSON téléchargé');
+  };
+  $('#b-import').onclick = () => $('#f-import').click();
+  $('#f-import').onchange = e => {
+    const file = e.target.files[0]; if(!file) return;
+    file.text().then(t => {
+      const d = JSON.parse(t), list = Array.isArray(d) ? d : d.favoris;
+      if(!Array.isArray(list)) throw new Error('format');
+      const have = new Set(S.favoris.map(x => x.id)); let n = 0;
+      list.forEach(fv => { if(fv && Array.isArray(fv.roles) && fv.roles.every(r => 'fam' in r) && !have.has(fv.id)){ S.favoris.push({note:'', date:new Date().toISOString(), texte:'fr-typo', fond:'#ffffff', encre:'#111111', gap:28, ...fv}); n++; } });
+      save(); renderFavCount(); status(`${n} favori${n > 1 ? 's' : ''} importé${n > 1 ? 's' : ''}`);
+    }).catch(() => status('Fichier JSON illisible', false));
+    e.target.value = '';
+  };
+  $('#b-printfav').onclick = printFav; $('#b-printfav2').onclick = printFav;
+  $('#b-reset').onclick = () => {
+    if(!confirm('Remplacer les rôles actuels par Titre, Texte et Légende ?')) return;
+    const d = defaults(); Object.assign(S, {roles:d.roles, actif:d.actif, texte:d.texte, fond:d.fond, encre:d.encre, gap:d.gap});
+    save(); renderAll(); tab('comp');
+  };
+  $('#b-clearfav').onclick = () => {
+    if(!S.favoris.length || !confirm(`Effacer les ${S.favoris.length} favoris ? Pense à télécharger le JSON avant.`)) return;
+    S.favoris = []; save(); renderFavCount(); status('Favoris effacés');
+  };
+}
+
+function renderAll(){ renderToolbar(); renderRoles(); renderPlanche(); renderCat(); renderFavCount(); }
+
+/* ---------- sources : cases à cocher ---------- */
+/* ---------- aide des sources (fenêtre modale) ---------- */
+const AIDE_SOURCES = {
+  'local': `<p>Les fontes du dossier <code>fontes/</code>, dans le dossier de font-selector. Pour l\u2019instant : les familles libres de la typothèque.</p>
+    <p>Une page ouverte d\u2019un double-clic ne peut pas lister un dossier : la liste des fontes est écrite dans <code>fontes/fontes.js</code>.</p>
+    <p><b>Ajouter des fontes</b></p>
+    <ol><li>Déposer les fichiers (.woff2, .woff, .otf, .ttf) dans <code>fontes/</code>, un dossier par famille.</li>
+    <li>Dans le Terminal, depuis le dossier font-selector : <code>python3 outils/maj-fontes.py</code></li>
+    <li>Recharger la page.</li></ol>`,
+  'Typothèque': `<p>Toute la typothèque de l\u2019Eracom : le dossier <code>Eracom_Typotheque_v2_0</code>, placé à côté de font-selector (dans TYPE-TOOLS). On peut aussi copier <code>index.html</code> directement dans ce dossier, à côté de son <code>fontes.js</code>. Si le dossier n\u2019est trouvé à aucun des deux endroits, la source est « absente ».</p>
+    <p>La liste des fontes est dans <code>Eracom_Typotheque_v2_0/fontes.js</code> ; les sous-dossiers ne sont pas modifiés. Les fontes non latines, les jeux de caractères alternatifs et les pictogrammes sont écartés.</p>
+    <p><b>Attention :</b> la plupart de ces fontes sont sous licence commerciale. On peut les essayer ici, pas les publier sur un site.</p>
+    <p><b>Mettre à jour la liste</b> (après un ajout dans la typothèque), depuis le dossier font-selector :<br><code>python3 outils/maj-fontes.py ../Eracom_Typotheque_v2_0 --source "Typothèque"</code></p>
+    <p>Firefox peut refuser de charger ces fontes, car elles sont hors du dossier de la page : utiliser Chrome ou Safari.</p>`,
+  'Fontes Libres MS': `<p>Une sélection de fontes libres / open-source, chargée depuis internet. La source est le fichier <code>fontes.json</code> du dépôt GitHub <a href="https://github.com/coursweb/fontes-libres" target="_blank" rel="noopener">coursweb/fontes-libres</a>. Il faut une connexion.</p>
+    <p>Elle réunit :</p>
+    <ul><li>des familles Google Fonts (les fichiers viennent du dépôt github.com/google/fonts) ;</li>
+    <li>d\u2019autres fontes libres, chargées depuis le dépôt GitHub de chaque fonte ou depuis le dossier <code>fonts/</code> du dépôt.</li></ul>
+    <p>Ces fontes peuvent être utilisées dans des projets publiés (vérifier la licence de chaque famille).</p>`,
+};
+function ouvrirAide(n){
+  const d = $('#aide');
+  d.querySelector('h3').textContent = n;
+  d.querySelector('.corps').innerHTML = (AIDE_SOURCES[n] || `<p>${esc(SRC_INFO[n] || 'Source de fontes ajoutée par un fichier d\u2019index.')}</p>`)
+    + '<p class="help">Cocher une source ajoute ses fontes à la liste ; on peut en cocher plusieurs.</p>';
+  d.showModal();
+}
+function renderSources(){
+  const noms = [...new Set([...SOURCES_CONNUES, ...Object.keys(SRC_ETAT)])];
+  $('#sources').innerHTML = noms.map(n => {
+    const e = SRC_ETAT[n], nb = FAM.filter(f => f.source === n).length, ok = e === 'ok';
+    const info = ok ? nb + ' famille' + (nb > 1 ? 's' : '') : e === 'chargement' ? 'chargement…' : e;
+    return `<div class="src"><label class="${ok ? '' : 'off'}" title="${esc(SRC_INFO[n] || n)}"><input type="checkbox" data-src="${esc(n)}"${ok && ACTIVES.has(n) ? ' checked' : ''}${ok ? '' : ' disabled'}> ${esc(n)} <span>${info}</span></label><button class="aide" data-aide="${esc(n)}" title="Comment fonctionne cette source ?">${ico('help-circle')}</button></div>`;
+  }).join('');
+  $('#sources').querySelectorAll('[data-aide]').forEach(b => b.onclick = () => ouvrirAide(b.dataset.aide));
+  $('#sources').querySelectorAll('input').forEach(cb => cb.onchange = () => {
+    cb.checked ? ACTIVES.add(cb.dataset.src) : ACTIVES.delete(cb.dataset.src);
+    S.sourcesOn = [...ACTIVES]; save(); renderFilters(); renderCat(); renderPlanche();
+  });
+}
+// fontes des rôles et des favoris introuvables : même famille dans une autre source, sinon (final) au hasard
+function resoudreTout(final){
+  S.roles.forEach(r => { const n = resoudre(r.fam); if(n) r.fam = n; else if(final && r.fam) setFamily(r, randomFam()); });
+  S.favoris.forEach(fv => fv.roles.forEach(r => { const n = resoudre(r.fam); if(n) r.fam = n; }));
+}
+async function chargerWeb(w){
+  let etat = 'hors ligne';
+  for(const url of w.urls){
+    try{
+      const rep = await fetch(url, {cache:'no-cache'});
+      if(!rep.ok){ etat = 'introuvable'; continue; }
+      const d = await rep.json();
+      d.source = w.source; d.base = new URL(d.racine || '', url).href;
+      window.SOURCES.push(d); return true;
+    }catch(e){}
+  }
+  SRC_ETAT[w.source] = etat; return false;
+}
+
+S.sourcesOn = [...ACTIVES];
+resoudreTout(false);
+S.roles.forEach(r => { if(r.fam && !BYID[r.fam] && !SOURCES_WEB.length) setFamily(r, randomFam()); });
+if(!S.roles.length){ const d = defaults(); S.roles = d.roles; S.actif = d.actif; }
+document.getElementById('version').textContent = 'v' + VERSION;
+document.querySelectorAll('[data-ico]').forEach(b => b.innerHTML = ico(b.dataset.ico));   // icônes des boutons fixes
+bindToolbar(); bindExport(); renderSources(); renderFilters(); renderAll();
+Promise.all(SOURCES_WEB.map(chargerWeb)).then(() => {
+  rebuildFam(); fixActives(); resoudreTout(true); save();
+  renderSources(); renderFilters(); renderAll();
+});
+</script>
+</body>
+</html>
