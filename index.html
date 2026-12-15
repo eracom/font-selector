@@ -82,7 +82,9 @@ aside{background:rgba(255,255,255,.45);display:flex;flex-direction:column;min-he
 #roles{overflow:auto;flex:1;padding:8px}
 .role{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
 .role.on{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
-.role .rh{display:flex;align-items:center;gap:5px;padding:7px 8px 3px;cursor:pointer}
+.role .rh{display:flex;align-items:center;gap:2px;padding:7px 6px 3px 8px;cursor:pointer}
+.role .rh .btn.icon{padding:2px 4px}
+.role .rh input.rn{margin-right:2px}
 .role .rh input.rn{flex:1;min-width:0;border:1px solid transparent;background:transparent;padding:2px 4px;border-radius:4px;font-family:var(--f-head);font-size:14px;font-weight:600}
 .role .rh input.rn:hover{border-color:var(--line)}
 .role .rf{padding:0 12px 4px;font-size:13px;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;cursor:pointer}
@@ -151,6 +153,17 @@ body.focus #b-focus, body.focus #b-rand2{visibility:visible}
 .sources .aide{border:0;background:none;padding:2px;color:var(--mute);line-height:0;cursor:pointer}
 .sources .aide:hover{color:var(--ink)}
 .sources .aide .ico{width:14px;height:14px}
+#catlist li .ci{border:0;background:none;padding:0 2px;color:var(--mute);line-height:0;cursor:pointer;opacity:0}
+#catlist li:hover .ci{opacity:1}
+#catlist li .ci:hover{color:var(--ink)}
+#catlist li .ci .ico{width:13px;height:13px}
+#aide.large{max-width:720px}
+#aide table.inf{border-collapse:collapse;width:100%;font-size:13px;margin:4px 0 12px}
+#aide table.inf th{text-align:left;font-weight:600;color:var(--mute);padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap;width:1%}
+#aide table.inf td{padding:3px 0;vertical-align:top;overflow-wrap:anywhere}
+#aide table.sty td,#aide table.sty th{padding:2px 8px 2px 0;font-size:12.5px;text-align:left;border-bottom:1px solid var(--soft)}
+#aide .chemin{font-family:var(--f-mono);font-size:12px;background:var(--soft);padding:6px 8px;border-radius:var(--r);overflow-wrap:anywhere;margin:4px 0 8px}
+#aide h4{margin:14px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
 #aide{max-width:540px;width:calc(100% - 40px);border:1px solid var(--line);border-radius:10px;padding:22px 26px 18px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.2)}
 #aide::backdrop{background:rgba(0,0,0,.25)}
 #aide h3{margin:0 0 10px;font-size:17px;font-weight:600}
@@ -373,7 +386,7 @@ window.ajouterFontes = function(src){
 <script>
 "use strict";
 // version de font-selector : incrémenter à chaque modification
-const VERSION = '1.0.1';
+const VERSION = '1.1.2';
 /* ---------- icônes SVG (iconsvg.xyz : trait 2, bouts arrondis) ----------
    Clé = nom du fichier d'origine ; chaque <svg> porte data-id="<nom>.svg". */
 const ICONES = {
@@ -384,6 +397,7 @@ const ICONES = {
   'arrow-out': '<path d="M10 3H6a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h4M16 17l5-5-5-5M19.8 12H9"/>',
   'x': '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   'help-circle': '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  'info': '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   'heart': '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
   'arrow-up': '<path d="M12 19V6M5 12l7-7 7 7"/>',
   'arrow-down': '<path d="M12 5v13M5 12l7 7 7-7"/>',
@@ -724,6 +738,7 @@ function renderRoles(){
     return `<div class="role${r.id === S.actif ? ' on' : ''}" data-id="${r.id}">
       <div class="rh">
         <input class="rn" value="${esc(r.nom)}" aria-label="Nom du rôle">
+        <button class="btn icon" data-a="infos" title="Infos sur la fonte" ${f ? '' : 'disabled'}>${ico('info')}</button>
         <button class="btn icon" data-a="rand" title="Une autre fonte au hasard pour ce rôle (parmi les fontes filtrées)">${ico('refresh')}</button>
         <button class="btn icon lock${r.nomono ? ' on' : ''}" data-a="nomono" title="Texte courant : seulement des fontes de labeur (sans monospaces, incises, scriptes ni expressives)">${ico('book-open')}</button>
         <button class="btn icon lock${r.lock ? ' on' : ''}" data-a="lock" title="Verrouiller : « Au hasard » ne change pas ce rôle">${ico(r.lock ? 'lock' : 'unlock')}</button>
@@ -775,6 +790,7 @@ function renderRoles(){
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       const i = S.roles.indexOf(r), a = b.dataset.a;
+      if(a === 'infos'){ if(BYID[r.fam]) ouvrirInfos(BYID[r.fam]); return; }
       if(a === 'lock') r.lock = !r.lock;
       if(a === 'reset'){ const p = presetDe(r); Object.assign(r, {il:p.il, app:p.app, mes:p.mes, align:'left', caps:false}); status(r.nom + ' : valeurs par défaut'); }
       if(a === 'nomono'){ r.nomono = !r.nomono; S.actif = r.id; status(r.nomono ? r.nom + ' : fontes de texte courant seulement' : r.nom + ' : toutes les fontes'); }
@@ -917,7 +933,7 @@ function renderCat(){
     if(g !== grp){ grp = g; html += `<li class="grp">${g === '9' ? '' : g + '. '}${CAT[g] || ''}</li>`; }
     const nst = f.styles.length, vari = f.styles.some(s => s.axes);
     html += `<li data-id="${esc(f.id)}" class="${r && r.fam === f.id ? 'cur' : ''}${inactive(f) ? ' inactif' : ''}"${inactive(f) ? ' title="Écartée par « Texte courant »"' : ''}>
-      <div class="t"><span>${esc(catLabel(f.classement))}</span><span class="sp"></span>${(used[f.id] || []).map(n => `<span class="tag role">${esc(n)}</span>`).join('')}${f.licence === 'Lib' ? '<span class="tag lib">libre</span>' : ''}<span class="tag">${vari ? 'variable' : nst + ' style' + (nst > 1 ? 's' : '')}</span>${multi ? `<span class="tag">${esc(f.source)}</span>` : ''}${f.erreur ? '<span class="tag err">illisible</span>' : ''}</div>
+      <div class="t"><span>${esc(catLabel(f.classement))}</span><span class="sp"></span><button class="ci" data-infos title="Infos sur la fonte">${ico('info')}</button>${(used[f.id] || []).map(n => `<span class="tag role">${esc(n)}</span>`).join('')}${f.licence === 'Lib' ? '<span class="tag lib">libre</span>' : ''}<span class="tag">${vari ? 'variable' : nst + ' style' + (nst > 1 ? 's' : '')}</span>${multi ? `<span class="tag">${esc(f.source)}</span>` : ''}${f.erreur ? '<span class="tag err">illisible</span>' : ''}</div>
       <div class="smp" data-smp>${esc(f.nom)}</div></li>`;
   });
   $('#catlist').innerHTML = famActives().length ? (html || '<li class="grp">Aucune fonte ne correspond.</li>') : '<li class="vide">Aucune fonte disponible.</li>';
@@ -933,6 +949,7 @@ function renderCat(){
   }), {root:$('#catlist'), rootMargin:'200px'});
   $('#catlist').querySelectorAll('li[data-id]').forEach(li => {
     io.observe(li);
+    li.querySelector('[data-infos]').onclick = e => { e.stopPropagation(); ouvrirInfos(BYID[li.dataset.id]); };
     if(li.classList.contains('inactif')) return;   // ni essai au survol, ni choix
     li.onmouseenter = () => { const a = actif(); if(!a) return; essai = {role:a.id, fam:li.dataset.id}; renderPlanche(); };
     li.onmouseleave = () => { essai = null; renderPlanche(); };
@@ -1209,8 +1226,52 @@ const AIDE_SOURCES = {
     <li>d\u2019autres fontes libres, chargées depuis le dépôt GitHub de chaque fonte ou depuis le dossier <code>fonts/</code> du dépôt.</li></ul>
     <p>Ces fontes peuvent être utilisées dans des projets publiés (vérifier la licence de chaque famille).</p>`,
 };
-function ouvrirAide(n){
+/* ---------- fenêtre « Infos sur la fonte » ---------- */
+const lienExt = u => { if(!u || u === 'None') return ''; const h = /^https?:\/\//.test(u) ? u : /^www\./.test(u) ? 'https://' + u : null;
+  return h ? `<a href="${esc(h)}" target="_blank" rel="noopener">${esc(u)}</a>` : esc(u); };
+function ouvrirInfos(f){
+  if(!f) return;
+  const inf = f.infos || {}, ligne = (k, v) => v && v !== 'None' ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+  const axes = [...new Set(f.styles.flatMap(st => (st.axes || []).map(a => `${a.tag} ${a.min}–${a.max}`)))];
+  const lic = f.licence === 'Lib' ? 'libre' : f.licence === 'Pro' ? 'commerciale (ne pas publier)' : 'à vérifier';
+  let h = `<table class="inf">
+    ${ligne('Source', esc(f.source))}
+    ${ligne('Catégorie', esc(catLabel(f.classement)) + (f.classement ? ` <code>${esc(f.classement)}</code>` : ''))}
+    ${ligne('Licence', lic + (inf.licence_type ? ' · ' + esc(inf.licence_type) : ''))}
+    ${ligne('Styles', f.styles.length + (axes.length ? ` · variable : ${esc(axes.join(', '))}` : ''))}
+    ${ligne('Glyphes', inf.glyphes)}
+  </table>`;
+  const meta = ['designer','fabricant','version','copyright','licence','licence_url','site','site_designer','description','categorie_google','ajout_google'];
+  const lib = {designer:'Dessin', fabricant:'Fonderie', version:'Version', copyright:'Copyright', licence:'Licence (texte)', licence_url:'Licence (lien)',
+               site:'Site', site_designer:'Site du dessinateur', description:'Description', categorie_google:'Catégorie Google', ajout_google:'Ajoutée à Google Fonts'};
+  const lignes = meta.map(k => ligne(lib[k], /url|site/.test(k) ? lienExt(inf[k]) : esc(inf[k]))).join('');
+  if(lignes) h += `<h4>Informations du fichier</h4><table class="inf">${lignes}</table>`;
+  // fichiers : chemin local (typothèque, local) ou lien pour se procurer la fonte (web)
+  const url0 = fileURL(f, f.styles[0]);
+  if(url0.startsWith('file:')){
+    const dossierURL = url0.slice(0, url0.lastIndexOf('/') + 1), chemin = decodeURIComponent(new URL(dossierURL).pathname);
+    h += `<h4>Fichiers</h4><div class="chemin" id="infos-chemin">${esc(chemin)}</div>
+      <div class="row"><button class="btn small" id="infos-copier">${ico('copy')} Copier le chemin</button></div>
+      <p class="help">Une page web ne peut pas ouvrir le Finder. Copier le chemin, puis dans le Finder : Aller &gt; Aller au dossier (⇧⌘G) et coller.</p>`;
+  } else {
+    if(f.lien) h += `<h4>Se procurer la fonte</h4><p>${lienExt(f.lien)}</p>`;
+    if(inf.fichiers) h += `<p class="help">Fichiers : ${lienExt(inf.fichiers)}</p>`;
+  }
+  h += `<h4>Styles</h4><table class="sty"><tr><th>Style</th><th>Graisse</th><th>Fichier</th></tr>${f.styles.map(st =>
+    `<tr><td>${esc(st.nom)}${st.italique ? ' <i>(italique)</i>' : ''}</td><td>${st.axes ? (st.axes.find(a => a.tag === 'wght') ? (a => `${a.min}–${a.max}`)(st.axes.find(a => a.tag === 'wght')) : 'variable') : poidsDe(st)}</td><td>${esc(decodeURIComponent(st.fichier.split('/').pop()))}</td></tr>`).join('')}</table>`;
+  ouvrirModale(f.nom, h, true);
+  const c = $('#infos-copier');
+  if(c) c.onclick = () => copy($('#infos-chemin').textContent, 'Chemin copié');
+}
+function ouvrirModale(titre, html, large = false){
   const d = $('#aide');
+  d.classList.toggle('large', large);
+  d.querySelector('h3').textContent = titre;
+  d.querySelector('.corps').innerHTML = html;
+  d.showModal();
+}
+function ouvrirAide(n){
+  const d = $('#aide'); d.classList.remove('large');
   d.querySelector('h3').textContent = n;
   d.querySelector('.corps').innerHTML = (AIDE_SOURCES[n] || `<p>${esc(SRC_INFO[n] || 'Source de fontes ajoutée par un fichier d\u2019index.')}</p>`)
     + '<p class="help">Cocher une source ajoute ses fontes à la liste ; on peut en cocher plusieurs.</p>';

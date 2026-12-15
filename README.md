@@ -52,3 +52,7 @@ Cochées dans la colonne de droite (« Fontes ») :
 
 Rôles, réglages et favoris sont gardés dans le navigateur (localStorage).
 Exporter les favoris en JSON pour les sauvegarder ou les rendre.
+
+## Réalisation
+
+Le projet initial a été réalisé le 13.12.2026 par Manuel Schmalstieg, avec utilisation de le module LLM Claude Opus 5.5.
