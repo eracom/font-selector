@@ -34,6 +34,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 #left h1{margin:0;color:#000;font-weight:normal;flex:none;line-height:0}
 #version{font-family:var(--f-mono);font-size:10px;color:var(--mute);opacity:.7;margin-left:-4px;align-self:flex-end;padding-bottom:1px}
 #left h1 .logo{height:13px;width:auto;display:block}   /* « font-selector » en tracés (Millimetre vectorisée) */
+#dl{flex-basis:100%;display:flex;align-items:center;gap:4px}
+#dl[hidden]{display:none}
+#dl .btn{text-decoration:none;color:var(--ink)}
+#dl .aide{border:0;background:none;padding:2px;color:var(--mute);line-height:0;cursor:pointer}
+#dl .aide:hover{color:var(--ink)}
 #status{flex-basis:100%;font-family:var(--f-title);font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1em}
 #status:empty{display:none}
 #status.ok{color:var(--ok)}
@@ -267,6 +272,10 @@ window.ajouterFontes = function(src){
         <button data-tab="fav">Fav<span class="count" id="favcount"></span></button>
         <button data-tab="exp" title="Exporter"><span data-ico="arrow-out"></span> Export</button>
       </nav>
+      <div id="dl" hidden>
+        <a class="btn small" id="dl-lien" href="https://github.com/eracom/font-selector/archive/refs/heads/main.zip" title="Télécharger font-selector pour l'utiliser sur son ordinateur"><span data-ico="download"></span> Télécharger</a>
+        <button class="aide" id="dl-aide" title="Installer font-selector sur son ordinateur"><span data-ico="help-circle"></span></button>
+      </div>
       <span id="status"></span>
     </div>
     <div id="left-comp">
@@ -283,15 +292,15 @@ window.ajouterFontes = function(src){
         </div>
         <div class="btns">
           <button class="btn small" id="b-contraste" title="Imposer une paire : une fonte sérif et une sans sérif (titre sérif / texte sans par défaut ; Inverser change le sens)">Serif vs. Sans</button>
-          <button class="btn small" id="b-swap" title="Échanger les fontes des deux premiers rôles">Inverser 1 ↔ 2</button>
-          <button class="btn small" id="b-rand" title="Tirer au hasard les rôles non verrouillés, parmi les fontes filtrées"><span data-ico="refresh"></span> Au hasard</button>
+          <button class="btn small" id="b-swap" title="Échanger les fontes des deux premières sections">Inverser 1 ↔ 2</button>
+          <button class="btn small" id="b-rand" title="Tirer au hasard les sections non verrouillées, parmi les fontes filtrées"><span data-ico="refresh"></span> Au hasard</button>
           <button class="btn small" id="b-save" title="Enregistrer dans les favoris"><span data-ico="heart"></span> Enregistrer</button>
         </div>
       </div>
-      <div class="colhead"><h2>Rôles</h2></div>
+      <div class="colhead"><h2>Sections</h2></div>
       <div id="roles"></div>
       <div class="addrole">
-        <span class="lab">Ajouter un rôle</span>
+        <span class="lab">Ajouter une section</span>
         <div class="chips" id="addchips"></div>
       </div>
     </div>
@@ -304,7 +313,7 @@ window.ajouterFontes = function(src){
       </div>
 
       <aside id="cat-col">
-        <div class="focusbar"><button class="btn small" id="b-rand2" title="Au hasard : nouvelles fontes pour les rôles non verrouillés" data-ico="refresh"></button><button class="btn small" id="b-focus" title="Masquer l'interface pour ne voir que le texte (Échap pour revenir)">Focus</button></div>
+        <div class="focusbar"><button class="btn small" id="b-rand2" title="Au hasard : nouvelles fontes pour les sections non verrouillées" data-ico="refresh"></button><button class="btn small" id="b-focus" title="Masquer l'interface pour ne voir que le texte (Échap pour revenir)">Focus</button></div>
         <div class="sources" id="sources"></div>
         <div class="filters">
           <input type="search" id="q" placeholder="Rechercher une fonte…">
@@ -314,7 +323,7 @@ window.ajouterFontes = function(src){
           <div class="n" id="catn"></div>
         </div>
         <ul id="catlist"></ul>
-        <div class="keys">Survol : essai dans le rôle actif · Clic : choisir · <code>↑</code> <code>↓</code> : fonte précédente / suivante · Cliquer dans l'aperçu pour écrire son texte</div>
+        <div class="keys">Survol : essai dans la section active · Clic : choisir · <code>↑</code> <code>↓</code> : fonte précédente / suivante · Cliquer dans l'aperçu pour écrire son texte</div>
       </aside>
     </section>
 
@@ -371,7 +380,7 @@ window.ajouterFontes = function(src){
         <h3>Réinitialiser</h3>
         <div class="card">
           <div class="row">
-            <button class="btn danger" id="b-reset">Revenir aux rôles par défaut</button>
+            <button class="btn danger" id="b-reset">Revenir aux sections par défaut</button>
             <button class="btn danger" id="b-clearfav"><span data-ico="trash"></span> Effacer tous les favoris</button>
           </div>
         </div>
@@ -386,7 +395,7 @@ window.ajouterFontes = function(src){
 <script>
 "use strict";
 // version de font-selector : incrémenter à chaque modification
-const VERSION = '1.1.2';
+const VERSION = '1.2.1';
 /* ---------- icônes SVG (iconsvg.xyz : trait 2, bouts arrondis) ----------
    Clé = nom du fichier d'origine ; chaque <svg> porte data-id="<nom>.svg". */
 const ICONES = {
@@ -737,14 +746,14 @@ function renderRoles(){
     const st = f && (getStyle(f, r.style) || null);
     return `<div class="role${r.id === S.actif ? ' on' : ''}" data-id="${r.id}">
       <div class="rh">
-        <input class="rn" value="${esc(r.nom)}" aria-label="Nom du rôle">
+        <input class="rn" value="${esc(r.nom)}" aria-label="Nom de la section">
         <button class="btn icon" data-a="infos" title="Infos sur la fonte" ${f ? '' : 'disabled'}>${ico('info')}</button>
-        <button class="btn icon" data-a="rand" title="Une autre fonte au hasard pour ce rôle (parmi les fontes filtrées)">${ico('refresh')}</button>
+        <button class="btn icon" data-a="rand" title="Une autre fonte au hasard pour cette section (parmi les fontes filtrées)">${ico('refresh')}</button>
         <button class="btn icon lock${r.nomono ? ' on' : ''}" data-a="nomono" title="Texte courant : seulement des fontes de labeur (sans monospaces, incises, scriptes ni expressives)">${ico('book-open')}</button>
-        <button class="btn icon lock${r.lock ? ' on' : ''}" data-a="lock" title="Verrouiller : « Au hasard » ne change pas ce rôle">${ico(r.lock ? 'lock' : 'unlock')}</button>
+        <button class="btn icon lock${r.lock ? ' on' : ''}" data-a="lock" title="Verrouiller : « Au hasard » ne change pas cette section">${ico(r.lock ? 'lock' : 'unlock')}</button>
         <button class="btn icon" data-a="up" title="Monter" ${i ? '' : 'disabled'}>${ico('arrow-up')}</button>
         <button class="btn icon" data-a="down" title="Descendre" ${i < S.roles.length - 1 ? '' : 'disabled'}>${ico('arrow-down')}</button>
-        <button class="btn icon danger" data-a="del" title="Supprimer le rôle" ${S.roles.length > 1 ? '' : 'disabled'}>${ico('trash')}</button>
+        <button class="btn icon danger" data-a="del" title="Supprimer la section" ${S.roles.length > 1 ? '' : 'disabled'}>${ico('trash')}</button>
       </div>
       <div class="rf">${f ? `<b style="font-family:${cssFamily(f, st || styleFor(f))}${st && st.axes && r.axes.wght != null ? `;font-variation-settings:'wght' ${r.axes.wght}` : ''}">${esc(f.nom)}</b> <span class="tag">${esc(catLabel(f.classement))}</span>${f.licence === 'Lib' ? '<span class="tag lib">libre</span>' : ''}` : '<span class="none">aucune fonte</span>'}</div>
       <div class="rs">
@@ -760,7 +769,7 @@ function renderRoles(){
           <span>Aligner</span><div class="seg">${ALIGN.map(([v, l]) => `<button data-align="${v}" class="${r.align === v ? 'on' : ''}" title="${l}">${l.slice(0, 4)}</button>`).join('')}</div>
           <span>Texte</span><select data-k="type">${Object.entries(TYPES).map(([v, l]) => `<option value="${v}"${v === r.type ? ' selected' : ''}>${l}</option>`).join('')}</select>
           <span></span><label style="grid-column:2/4;display:flex;gap:5px;align-items:center"><input type="checkbox" data-k="caps"${r.caps ? ' checked' : ''}> Capitales</label>
-          <span></span><button class="btn small reset" data-a="reset" title="Remettre interligne, approche, mesure, alignement et capitales aux valeurs par défaut du rôle">${ico('x')} Valeurs par défaut</button>
+          <span></span><button class="btn small reset" data-a="reset" title="Remettre interligne, approche, mesure, alignement et capitales aux valeurs par défaut de la section">${ico('x')} Valeurs par défaut</button>
         </div>
       </details>
       <div class="perso" data-perso="${r.id}"></div>
@@ -797,9 +806,9 @@ function renderRoles(){
       if(a === 'rand'){
         filtresIgnores = false;
         const l = candidats(sideFor(r), r);
-        if(!l.length){ status('Aucune autre fonte possible pour ce rôle', false); return; }
+        if(!l.length){ status('Aucune autre fonte possible pour cette section', false); return; }
         setFamily(r, l[Math.floor(Math.random() * l.length)].id); S.actif = r.id;
-        if(filtresIgnores) status('Filtres de la liste ignorés : ils ne laissaient aucune fonte pour ce rôle', false);
+        if(filtresIgnores) status('Filtres de la liste ignorés : ils ne laissaient aucune fonte pour cette section', false);
       }
       if(a === 'up' && i > 0) [S.roles[i-1], S.roles[i]] = [S.roles[i], S.roles[i-1]];
       if(a === 'down' && i < S.roles.length - 1) [S.roles[i+1], S.roles[i]] = [S.roles[i], S.roles[i+1]];
@@ -1001,14 +1010,14 @@ function bindToolbar(){
   };
   $('#b-rand').onclick = () => {
     filtresIgnores = false;
-    if(!tirage()) status('Aucune fonte possible (ou rôles verrouillés)', false);
-    else if(filtresIgnores) status('Filtres de la liste ignorés pour certains rôles : ils ne laissaient aucune fonte', false);
+    if(!tirage()) status('Aucune fonte possible (ou sections verrouillées)', false);
+    else if(filtresIgnores) status('Filtres de la liste ignorés pour certaines sections : ils ne laissaient aucune fonte', false);
     save(); renderAll();
   };
   $('#b-contraste').onclick = () => {
     S.contraste = !S.contraste;
     if(S.contraste){
-      if(S.roles.length < 2) status('Il faut au moins deux rôles', false);
+      if(S.roles.length < 2) status('Il faut au moins deux sections', false);
       else { const n = tirage(true); status(n ? `Paire sérif / sans : ${n} fonte${n > 1 ? 's' : ''} remplacée${n > 1 ? 's' : ''}` : 'Paire sérif / sans imposée'); }
     }
     save(); renderAll(); renderFilters(); renderCat();
@@ -1144,7 +1153,7 @@ function sheetHTML(st, titre, note){
     <h1>${esc(titre)}</h1>
     <div class="meta">${S.eleve ? esc(S.eleve) + ' · ' : ''}${fdate(st.date || new Date().toISOString())} · font-selector, typothèque Eracom</div>
     ${plancheHTML(st, {et:false, k:.8})}
-    <table><tr><th>Rôle</th><th>Fonte</th><th>Corps / interligne</th><th>Catégorie</th><th>Licence</th></tr>
+    <table><tr><th>Section</th><th>Fonte</th><th>Corps / interligne</th><th>Catégorie</th><th>Licence</th></tr>
     ${st.roles.map(r => { const f = BYID[r.fam]; return `<tr><td>${esc(r.nom)}</td><td>${esc(famName(r.fam))} ${esc(r.style || '')}</td><td>${r.corps}/${Math.round(r.corps * r.il)} px</td><td>${f ? esc(catLabel(f.classement)) : ''}</td><td>${f ? (f.licence === 'Lib' ? 'libre' : f.licence === 'Pro' ? 'commerciale' : '?') : ''}</td></tr>`; }).join('')}
     </table>
     ${note !== null ? `<div class="note">${esc(note) || '&nbsp;'}</div>` : ''}
@@ -1194,7 +1203,7 @@ function bindExport(){
   };
   $('#b-printfav').onclick = printFav; $('#b-printfav2').onclick = printFav;
   $('#b-reset').onclick = () => {
-    if(!confirm('Remplacer les rôles actuels par Titre, Texte et Légende ?')) return;
+    if(!confirm('Remplacer les sections actuelles par Titre, Texte et Légende ?')) return;
     const d = defaults(); Object.assign(S, {roles:d.roles, actif:d.actif, texte:d.texte, fond:d.fond, encre:d.encre, gap:d.gap});
     save(); renderAll(); tab('comp');
   };
@@ -1270,6 +1279,14 @@ function ouvrirModale(titre, html, large = false){
   d.querySelector('.corps').innerHTML = html;
   d.showModal();
 }
+/* ---------- version en ligne : lien de téléchargement ---------- */
+const AIDE_INSTALLER = `<p>font-selector tient dans un seul fichier, <code>index.html</code>, qui fonctionne aussi sans serveur : il suffit de l\u2019ouvrir d\u2019un double-clic.</p>
+  <ol><li>Télécharger l\u2019archive (bouton « Télécharger ») et la décompresser.</li>
+  <li>Ouvrir <code>index.html</code> dans Chrome ou Safari.</li></ol>
+  <p><b>Fontes disponibles sur son ordinateur</b></p>
+  <ul><li><b>Fontes Libres MS</b> : chargées depuis internet, comme ici.</li>
+  <li><b>Typothèque</b> : copier <code>index.html</code> dans le dossier <code>Eracom_Typotheque_v2_0</code>, à côté de son fichier <code>fontes.js</code> (ou placer le dossier <code>font-selector</code> à côté de ce dossier). Ces fontes sont sous licence : uniquement à l\u2019école.</li></ul>
+  <p>Code source : <a href="https://github.com/eracom/font-selector" target="_blank" rel="noopener">github.com/eracom/font-selector</a></p>`;
 function ouvrirAide(n){
   const d = $('#aide'); d.classList.remove('large');
   d.querySelector('h3').textContent = n;
@@ -1315,6 +1332,10 @@ S.roles.forEach(r => { if(r.fam && !BYID[r.fam] && !SOURCES_WEB.length) setFamil
 if(!S.roles.length){ const d = defaults(); S.roles = d.roles; S.actif = d.actif; }
 document.getElementById('version').textContent = 'v' + VERSION;
 document.querySelectorAll('[data-ico]').forEach(b => b.innerHTML = ico(b.dataset.ico));   // icônes des boutons fixes
+if(/^https?:/.test(location.protocol)){   // page consultée en ligne : proposer le téléchargement
+  $('#dl').hidden = false;
+  $('#dl-aide').onclick = () => ouvrirModale('Installer font-selector', AIDE_INSTALLER);
+}
 bindToolbar(); bindExport(); renderSources(); renderFilters(); renderAll();
 Promise.all(SOURCES_WEB.map(chargerWeb)).then(() => {
   rebuildFam(); fixActives(); resoudreTout(true); save();
