@@ -42,9 +42,12 @@ conservés quand on relance le script.
 Cochées dans la colonne de droite (« Fontes ») :
 
 - **local** : `fontes/fontes.js` (ce dossier).
-- **Typothèque** : `../Eracom_Typotheque_v2_0/fontes.js`, si le dossier est à côté de font-selector.
-  Régénérer : `python3 outils/maj-fontes.py ../Eracom_Typotheque_v2_0 --source "Typothèque"`.
+- **Typothèque** : `../Eracom_Typotheque_v4_0/fontes.js`, si le dossier est à côté de font-selector.
+  Régénérer : `python3 outils/maj-fontes.py ../Eracom_Typotheque_v4_0 --source "Typothèque"`.
   Les fichiers OTF/TTF sont préférés aux fichiers web ; le dossier « 8. Non-Latines » est ignoré.
+  Depuis la v4 de la typothèque, les étiquettes du Finder des fichiers (é_Cla_…, é_Lic_…, é_Fdr_…)
+  donnent le classement, l'empattement, la licence et les infos (fonderie, squelette, OpenType…).
+  Lancer le script sur le Mac avec brotli installé, sinon les fichiers .woff2 sont ignorés.
   Firefox refuse les fontes situées hors du dossier de la page : utiliser Chrome ou Safari.
 - **Fontes Libres MS** : `fontes.json` chargé depuis GitHub (dépôt `coursweb/fontes-libres`).
   Le dossier `../fontes-libres-ms/` est prêt à être poussé. Adresse : constante `SOURCES_WEB`

@@ -257,8 +257,8 @@ window.ajouterFontes = function(src){
 <!-- Cas A : fontes locales (dossier fontes/, index généré par outils/maj-fontes.py) -->
 <script src="fontes/fontes.js"></script>
 <!-- Typothèque : index à la racine de son dossier. Deux emplacements possibles pour index.html :
-     à côté du dossier Eracom_Typotheque_v2_0 (dans TYPE-TOOLS/font-selector), ou dans ce dossier lui-même. -->
-<script src="../Eracom_Typotheque_v2_0/fontes.js"></script>
+     à côté du dossier Eracom_Typotheque_v4_0 (dans TYPE-TOOLS/font-selector), ou dans ce dossier lui-même. -->
+<script src="../Eracom_Typotheque_v4_0/fontes.js"></script>
 <script src="fontes.js"></script>
 <!-- Sources web (index JSON sur GitHub) : voir SOURCES_WEB dans le script -->
 </head>
@@ -395,7 +395,7 @@ window.ajouterFontes = function(src){
 <script>
 "use strict";
 // version de font-selector : incrémenter à chaque modification
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 /* ---------- icônes SVG (iconsvg.xyz : trait 2, bouts arrondis) ----------
    Clé = nom du fichier d'origine ; chaque <svg> porte data-id="<nom>.svg". */
 const ICONES = {
@@ -519,7 +519,7 @@ const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').repla
 
 /* ---------- sources de fontes ----------
    local       : fontes/fontes.js
-   Typothèque  : ../Eracom_Typotheque_v2_0/fontes.js (si le dossier est là)
+   Typothèque  : ../Eracom_Typotheque_v4_0/fontes.js (si le dossier est là)
    web         : index JSON en ligne ; la première adresse qui répond est gardée */
 const SOURCES_WEB = [
   {source:'Fontes Libres MS', urls:[
@@ -528,7 +528,7 @@ const SOURCES_WEB = [
     'https://cdn.jsdelivr.net/gh/coursweb/fontes-libres@main/fontes.json']},
 ];
 const SOURCES_CONNUES = ['local', 'Typothèque', ...SOURCES_WEB.map(w => w.source)];
-const SRC_INFO = {'local':'Dossier fontes/ de font-selector', 'Typothèque':'Dossier Eracom_Typotheque_v2_0, à côté de font-selector', 'Fontes Libres MS':'Sélection en ligne (GitHub coursweb/fontes-libres)'};
+const SRC_INFO = {'local':'Dossier fontes/ de font-selector', 'Typothèque':'Dossier Eracom_Typotheque_v4_0, à côté de font-selector', 'Fontes Libres MS':'Sélection en ligne (GitHub coursweb/fontes-libres)'};
 const SRC_ETAT = {};   // source -> ok | absente | chargement | hors ligne
 const FAM = [], BYID = {};
 function rebuildFam(){
@@ -1224,10 +1224,10 @@ const AIDE_SOURCES = {
     <ol><li>Déposer les fichiers (.woff2, .woff, .otf, .ttf) dans <code>fontes/</code>, un dossier par famille.</li>
     <li>Dans le Terminal, depuis le dossier font-selector : <code>python3 outils/maj-fontes.py</code></li>
     <li>Recharger la page.</li></ol>`,
-  'Typothèque': `<p>Toute la typothèque de l\u2019Eracom : le dossier <code>Eracom_Typotheque_v2_0</code>, placé à côté de font-selector (dans TYPE-TOOLS). On peut aussi copier <code>index.html</code> directement dans ce dossier, à côté de son <code>fontes.js</code>. Si le dossier n\u2019est trouvé à aucun des deux endroits, la source est « absente ».</p>
-    <p>La liste des fontes est dans <code>Eracom_Typotheque_v2_0/fontes.js</code> ; les sous-dossiers ne sont pas modifiés. Les fontes non latines, les jeux de caractères alternatifs et les pictogrammes sont écartés.</p>
+  'Typothèque': `<p>Toute la typothèque de l\u2019Eracom : le dossier <code>Eracom_Typotheque_v4_0</code>, placé à côté de font-selector (dans TYPE-TOOLS). On peut aussi copier <code>index.html</code> directement dans ce dossier, à côté de son <code>fontes.js</code>. Si le dossier n\u2019est trouvé à aucun des deux endroits, la source est « absente ».</p>
+    <p>La liste des fontes est dans <code>Eracom_Typotheque_v4_0/fontes.js</code> ; les sous-dossiers ne sont pas modifiés. Les fontes non latines, les jeux de caractères alternatifs et les pictogrammes sont écartés.</p>
     <p><b>Attention :</b> la plupart de ces fontes sont sous licence commerciale. On peut les essayer ici, pas les publier sur un site.</p>
-    <p><b>Mettre à jour la liste</b> (après un ajout dans la typothèque), depuis le dossier font-selector :<br><code>python3 outils/maj-fontes.py ../Eracom_Typotheque_v2_0 --source "Typothèque"</code></p>
+    <p><b>Mettre à jour la liste</b> (après un ajout dans la typothèque), depuis le dossier font-selector :<br><code>python3 outils/maj-fontes.py ../Eracom_Typotheque_v4_0 --source "Typothèque"</code></p>
     <p>Firefox peut refuser de charger ces fontes, car elles sont hors du dossier de la page : utiliser Chrome ou Safari.</p>`,
   'Fontes Libres MS': `<p>Une sélection de fontes libres / open-source, chargée depuis internet. La source est le fichier <code>fontes.json</code> du dépôt GitHub <a href="https://github.com/coursweb/fontes-libres" target="_blank" rel="noopener">coursweb/fontes-libres</a>. Il faut une connexion.</p>
     <p>Elle réunit :</p>
@@ -1247,11 +1247,19 @@ function ouvrirInfos(f){
     ${ligne('Source', esc(f.source))}
     ${ligne('Catégorie', esc(catLabel(f.classement)) + (f.classement ? ` <code>${esc(f.classement)}</code>` : ''))}
     ${ligne('Licence', lic + (inf.licence_type ? ' · ' + esc(inf.licence_type) : ''))}
+    ${ligne('Fonderie', esc(inf.fonderie))}
+    ${ligne('Superfamille', esc(inf.superfamille))}
+    ${ligne('Squelette', esc(inf.squelette))}
+    ${ligne('Contraste', esc(inf.contraste))}
+    ${ligne('Empattement', inf.empattement ? esc(inf.empattement) : '')}
+    ${ligne('Jeu de caractères', esc(inf.jeu))}
+    ${ligne('Formats', esc(inf.formats))}
+    ${ligne('OpenType', inf.opentype ? `<code>${esc(inf.opentype)}</code>` : '')}
     ${ligne('Styles', f.styles.length + (axes.length ? ` · variable : ${esc(axes.join(', '))}` : ''))}
     ${ligne('Glyphes', inf.glyphes)}
   </table>`;
   const meta = ['designer','fabricant','version','copyright','licence','licence_url','site','site_designer','description','categorie_google','ajout_google'];
-  const lib = {designer:'Dessin', fabricant:'Fonderie', version:'Version', copyright:'Copyright', licence:'Licence (texte)', licence_url:'Licence (lien)',
+  const lib = {designer:'Dessin', fabricant:'Éditeur', version:'Version', copyright:'Copyright', licence:'Licence (texte)', licence_url:'Licence (lien)',
                site:'Site', site_designer:'Site du dessinateur', description:'Description', categorie_google:'Catégorie Google', ajout_google:'Ajoutée à Google Fonts'};
   const lignes = meta.map(k => ligne(lib[k], /url|site/.test(k) ? lienExt(inf[k]) : esc(inf[k]))).join('');
   if(lignes) h += `<h4>Informations du fichier</h4><table class="inf">${lignes}</table>`;
@@ -1285,7 +1293,7 @@ const AIDE_INSTALLER = `<p>font-selector tient dans un seul fichier, <code>index
   <li>Ouvrir <code>index.html</code> dans Chrome ou Safari.</li></ol>
   <p><b>Fontes disponibles sur son ordinateur</b></p>
   <ul><li><b>Fontes Libres MS</b> : chargées depuis internet, comme ici.</li>
-  <li><b>Typothèque</b> : copier <code>index.html</code> dans le dossier <code>Eracom_Typotheque_v2_0</code>, à côté de son fichier <code>fontes.js</code> (ou placer le dossier <code>font-selector</code> à côté de ce dossier). Ces fontes sont sous licence : uniquement à l\u2019école.</li></ul>
+  <li><b>Typothèque</b> : copier <code>index.html</code> dans le dossier <code>Eracom_Typotheque_v4_0</code>, à côté de son fichier <code>fontes.js</code> (ou placer le dossier <code>font-selector</code> à côté de ce dossier). Ces fontes sont sous licence : uniquement à l\u2019école.</li></ul>
   <p>Code source : <a href="https://github.com/eracom/font-selector" target="_blank" rel="noopener">github.com/eracom/font-selector</a></p>`;
 function ouvrirAide(n){
   const d = $('#aide'); d.classList.remove('large');
