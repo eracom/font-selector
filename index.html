@@ -8,14 +8,32 @@
 <style>
 :root{
   --ink:#111; --mute:#6b6b6b; --line:#8e8e88; --soft:#f3f3f1; --bg:#fafaf8;
-  --grad:linear-gradient(165deg,#a9dcd3 0%,#cfe3cf 45%,#ffcf9f 100%);
+  --surface:#fff; --veil:var(--veil); --on-ink:#fff; --ink-2:#333;
+  --lib-bg:#e3f3e9; --err-bg:#fbe5e5; --inactif:#fbe9e7; --inactif-h:#f8dcd8; --inactif-tx:#a3a3a3;
+  /* fond : dégradé OKLCH. La teinte tourne de 360° en 24 h (--h, réglé par le script) ;
+     luminosité (L) et saturation (C) restent fixes, seule la teinte (H) change. */
+  --h:0deg; --gl:.87; --gc1:.06; --gc2:.045; --gc3:.085;
+  --grad:linear-gradient(165deg,
+    oklch(var(--gl) var(--gc1) calc(182deg + var(--h))) 0%,
+    oklch(var(--gl) var(--gc2) calc(145deg + var(--h))) 45%,
+    oklch(var(--gl) var(--gc3) calc(65deg + var(--h))) 100%);
   --accent:#1f4fd8; --ok:#1a7f45; --ko:#c62828; --warn:#b26a00;
+  color-scheme:light;
   --r:6px;
   --f-text:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;   /* sans-serif du système */
   --f-ui:var(--f-mono);   /* petits éléments (étiquettes, valeurs, états) : monospace du système */
   --f-title:var(--f-ui);
   --f-head:var(--f-text);
   --f-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","DejaVu Sans Mono","Courier New",monospace;
+}
+/* ---------- mode sombre (bouton lune/soleil ; par défaut : réglage du système) ---------- */
+:root[data-theme=dark]{
+  --ink:#ecece8; --mute:#a2a29d; --line:#5e5e59; --soft:#2a2a28; --bg:#141413;
+  --surface:#1e1e1d; --veil:rgba(18,18,17,.55); --on-ink:#141413; --ink-2:#c9c9c4;
+  --lib-bg:#1c3a29; --err-bg:#45201f; --inactif:#3a2422; --inactif-h:#4a2a27; --inactif-tx:#7d7a77;
+  --gl:.31; --gc1:.05; --gc2:.04; --gc3:.07;
+  --accent:#86a8ff; --ok:#46b97c; --ko:#ff7a72; --warn:#e3a54a;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -29,9 +47,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 /* ---------- layout ---------- */
 #app{display:grid;grid-template-columns:310px minmax(0,1fr);height:100vh}
 /* colonne de gauche : titre, menu, réglages, rôles */
-#left{border-right:1px solid var(--line);background:rgba(255,255,255,.45);display:flex;flex-direction:column;min-height:0}
+#left{border-right:1px solid var(--line);background:var(--veil);display:flex;flex-direction:column;min-height:0}
 #left .brand{padding:10px 12px 9px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#left h1{margin:0;color:#000;font-weight:normal;flex:none;line-height:0}
+#left h1{margin:0;color:var(--ink);font-weight:normal;flex:none;line-height:0}
+#theme{border:0;background:none;padding:2px;margin-left:auto;color:var(--mute);line-height:0}
+#theme:hover{color:var(--ink)}
 #version{font-family:var(--f-mono);font-size:10px;color:var(--mute);opacity:.7;margin-left:-4px;align-self:flex-end;padding-bottom:1px}
 #left h1 .logo{height:13px;width:auto;display:block}   /* « font-selector » en tracés (Millimetre vectorisée) */
 #dl{flex-basis:100%;display:flex;align-items:center;gap:4px}
@@ -44,9 +64,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 #status.ok{color:var(--ok)}
 #status.err{color:var(--ko)}
 nav.tabs{display:flex;gap:3px;flex-basis:100%}
-nav.tabs button{white-space:nowrap;border:1px solid var(--ink);background:#fff;padding:2px 8px;border-radius:var(--r);font-size:12px}
+nav.tabs button{white-space:nowrap;border:1px solid var(--ink);background:var(--surface);padding:2px 8px;border-radius:var(--r);font-size:12px}
 nav.tabs button:hover{background:var(--soft)}
-nav.tabs button.on{background:var(--ink);color:#fff}
+nav.tabs button.on{background:var(--ink);color:var(--on-ink)}
 nav.tabs .count{opacity:.6;margin-left:4px}
 nav.tabs .ico{width:12px;height:12px;vertical-align:-1px}
 #left-comp{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -57,10 +77,10 @@ main{overflow:hidden}
 #v-comp.on{display:grid;grid-template-columns:minmax(0,1fr) 320px;overflow:hidden}
 
 /* ---------- commun ---------- */
-.btn{font-family:var(--f-text);border:1px solid var(--line);background:#fff;padding:6px 11px;border-radius:var(--r);white-space:nowrap}
+.btn{font-family:var(--f-text);border:1px solid var(--line);background:var(--surface);padding:6px 11px;border-radius:var(--r);white-space:nowrap}
 .btn:hover{border-color:var(--ink)}
-.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
-.btn.primary:hover{background:#333}
+.btn.primary{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.btn.primary:hover{background:var(--ink-2)}
 .btn.small{padding:3px 8px;font-size:12px}
 .btn.danger{color:var(--ko)}
 .btn.icon{padding:2px 7px;font-size:12px;line-height:1.3}
@@ -70,22 +90,22 @@ main{overflow:hidden}
 .lab{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .help{color:var(--mute);font-size:12.5px}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;font-size:12.5px;font-family:var(--f-text)}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:2px 10px;font-size:12.5px;font-family:var(--f-text)}
 .chip:hover{border-color:var(--ink)}
-.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .chip:disabled{opacity:.35;cursor:default}
 .tag{display:inline-block;font-family:var(--f-ui);font-size:10.5px;padding:0 5px;border-radius:8px;background:var(--soft);color:var(--mute);line-height:1.6;white-space:nowrap}
-.tag.lib{background:#e3f3e9;color:var(--ok)}
-.tag.role{background:var(--ink);color:#fff}
-.tag.err{background:#fbe5e5;color:var(--ko)}
+.tag.lib{background:var(--lib-bg);color:var(--ok)}
+.tag.role{background:var(--ink);color:var(--on-ink)}
+.tag.err{background:var(--err-bg);color:var(--ko)}
 
 /* ---------- colonne rôles ---------- */
-aside{background:rgba(255,255,255,.45);display:flex;flex-direction:column;min-height:0}
+aside{background:var(--veil);display:flex;flex-direction:column;min-height:0}
 #cat-col{border-left:1px solid var(--line)}
 .colhead{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
 .colhead h2{font-family:var(--f-head);font-weight:600;font-size:16px;margin:0;flex:1}
 #roles{overflow:auto;flex:1;padding:8px}
-.role{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
 .role.on{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
 .role .rh{display:flex;align-items:center;gap:2px;padding:7px 6px 3px 8px;cursor:pointer}
 .role .rh .btn.icon{padding:2px 4px}
@@ -98,15 +118,15 @@ aside{background:rgba(255,255,255,.45);display:flex;flex-direction:column;min-he
 .role .rs{display:grid;grid-template-columns:62px 1fr 44px;gap:4px 6px;align-items:center;padding:4px 12px 8px;font-size:12px}
 .role .rs input[type=range]{width:100%;margin:0}
 .role .rs .v{font-family:var(--f-ui);font-variant-numeric:tabular-nums;text-align:right;font-size:11.5px}
-.role .rs select{padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:#fff;font-size:12px;width:100%;grid-column:2 / 4}
+.role .rs select{padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--surface);font-size:12px;width:100%;grid-column:2 / 4}
 .role details{border-top:1px solid var(--soft)}
 .role summary{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:5px 12px;cursor:pointer;list-style:none}
 .role summary::before{content:"▸ "}
 .role details[open] summary::before{content:"▾ "}
-.role .lock.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.role .lock.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 .role .seg{display:flex;grid-column:2 / 4;gap:3px}
-.role .seg button{flex:1;border:1px solid var(--line);background:#fff;border-radius:4px;font-size:11px;padding:1px 0}
-.role .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.role .seg button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:4px;font-size:11px;padding:1px 0}
+.role .seg button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 .role .rs .reset{grid-column:2 / 4;justify-self:start;margin-top:2px}
 .role .perso{font-size:11.5px;color:var(--warn);padding:0 12px 8px;display:flex;gap:6px;align-items:center}
 .addrole{padding:8px;border-top:1px solid var(--line)}
@@ -117,7 +137,7 @@ aside{background:rgba(255,255,255,.45);display:flex;flex-direction:column;min-he
 .reglages{padding:9px 12px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:7px;font-size:12.5px}
 .reglages .ligne{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
 .reglages label{display:flex;align-items:center;gap:5px}
-.reglages select{padding:3px 6px;border:1px solid var(--line);border-radius:var(--r);background:#fff;font-size:12.5px;flex:1;min-width:0}
+.reglages select{padding:3px 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font-size:12.5px;flex:1;min-width:0}
 .reglages label.grow{flex:1;min-width:0}
 .reglages input[type=color]{width:26px;height:20px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
 .reglages input[type=range]{width:70px}
@@ -144,12 +164,12 @@ body.focus #b-focus, body.focus #b-rand2{visibility:visible}
 #b-save.ok{background:var(--ok);border-color:var(--ok);color:#fff;transition:background .2s}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:100;
   display:flex;align-items:center;gap:10px;max-width:min(640px,calc(100% - 40px));padding:11px 14px 11px 16px;border-radius:10px;
-  background:var(--ink);color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .25s,transform .25s}
+  background:var(--ink);color:var(--on-ink);font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #toast .ico{flex:none;color:#ff8a80}
-#toast .btn{background:transparent;color:#fff;border-color:#666;flex:none}
-#toast .btn:hover{border-color:#fff}
+#toast .btn{background:transparent;color:var(--on-ink);border-color:var(--mute);flex:none}
+#toast .btn:hover{border-color:var(--on-ink)}
 
 /* ---------- catalogue ---------- */
 .sources{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:12.5px}
@@ -169,7 +189,7 @@ body.focus #b-focus, body.focus #b-rand2{visibility:visible}
 #aide table.sty td,#aide table.sty th{padding:2px 8px 2px 0;font-size:12.5px;text-align:left;border-bottom:1px solid var(--soft)}
 #aide .chemin{font-family:var(--f-mono);font-size:12px;background:var(--soft);padding:6px 8px;border-radius:var(--r);overflow-wrap:anywhere;margin:4px 0 8px}
 #aide h4{margin:14px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
-#aide{max-width:540px;width:calc(100% - 40px);border:1px solid var(--line);border-radius:10px;padding:22px 26px 18px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.2)}
+#aide{background:var(--surface);max-width:540px;width:calc(100% - 40px);border:1px solid var(--line);border-radius:10px;padding:22px 26px 18px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.2)}
 #aide::backdrop{background:rgba(0,0,0,.25)}
 #aide h3{margin:0 0 10px;font-size:17px;font-weight:600}
 #aide .fermer{position:absolute;top:12px;right:12px}
@@ -178,15 +198,15 @@ body.focus #b-focus, body.focus #b-rand2{visibility:visible}
 .sources label span{margin-left:auto;font-family:var(--f-ui);font-size:11px;color:var(--mute)}
 .sources label.off{color:var(--mute);cursor:default}
 .filters{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
-.filters input[type=search],.filters select{width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+.filters input[type=search],.filters select{width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
 .filters .n{font-size:12px;color:var(--mute)}
 #catlist{list-style:none;margin:0;padding:4px;overflow:auto;flex:1}
 #catlist li{padding:6px 8px 5px;border-radius:var(--r);cursor:pointer;border:1px solid transparent}
-#catlist li:hover{background:#fff;border-color:var(--line)}
-#catlist li.cur{background:#fff;border-color:var(--ink)}
-#catlist li.inactif{cursor:not-allowed;background:#fbe9e7;border-color:transparent}
-#catlist li.inactif .smp,#catlist li.inactif .t{color:#a3a3a3}
-#catlist li.inactif:hover{background:#f8dcd8;border-color:transparent}
+#catlist li:hover{background:var(--surface);border-color:var(--line)}
+#catlist li.cur{background:var(--surface);border-color:var(--ink)}
+#catlist li.inactif{cursor:not-allowed;background:var(--inactif);border-color:transparent}
+#catlist li.inactif .smp,#catlist li.inactif .t{color:var(--inactif-tx)}
+#catlist li.inactif:hover{background:var(--inactif-h);border-color:transparent}
 #catlist li.inactif .tag{opacity:.55}
 #catlist li .t{display:flex;align-items:baseline;gap:4px;font-size:12px;color:var(--mute)}
 #catlist li .t .sp{flex:1}
@@ -199,9 +219,9 @@ body.focus #b-focus, body.focus #b-rand2{visibility:visible}
 .page{max-width:1180px;margin:0 auto;padding:26px 28px 80px}
 .page h2{font-family:var(--f-head);font-weight:600;font-size:20px;margin:0 0 4px}
 .page h3{font-family:var(--f-head);font-weight:600;font-size:15px;margin:26px 0 8px}
-.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
 #favgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:16px}
-.fav{background:#fff;border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden}
+.fav{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden}
 .fav .mini{height:200px;overflow:hidden;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 .fav .mini .planche{border-radius:0;box-shadow:none;transform:scale(.45);transform-origin:0 0;width:222.2%;min-height:444px;pointer-events:none}
 .fav .fb{padding:10px 12px;display:flex;flex-direction:column;gap:6px}
@@ -261,12 +281,24 @@ window.ajouterFontes = function(src){
 <script src="../Eracom_Typotheque_v4_0/fontes.js"></script>
 <script src="fontes.js"></script>
 <!-- Sources web (index JSON sur GitHub) : voir SOURCES_WEB dans le script -->
+<script>
+/* thème (avant l'affichage, pour éviter un flash) et teinte du fond selon l'heure */
+(() => {
+  let t = null; try { t = localStorage.getItem('font-selector.theme'); } catch(e){}
+  if(!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  // 24 h = 360° ; à midi, les couleurs d'origine (bleu-vert, vert, orange)
+  const teinte = () => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+    document.documentElement.style.setProperty('--h', ((m / 1440) * 360 - 180).toFixed(2) + 'deg'); };
+  teinte(); setInterval(teinte, 60000);
+})();
+</script>
 </head>
 <body data-tab="comp">
 <div id="app">
   <aside id="left">
     <div class="brand">
-      <h1 title="font-selector"><svg class="logo" viewBox="0 100 6200 710" role="img" aria-label="font-selector"><path fill="currentColor" d="M25 600V500H57L50 450V250Q50 183 91.5 141.5Q133 100 200 100H400V200H200Q178 200 164 210Q150 220 150 250V500H375V600H150V800H50V650L57 600ZM700 810Q554 810 499.5 748.5Q445 687 445 590V510Q445 413 499.5 351.5Q554 290 700 290Q846 290 900.5 351.5Q955 413 955 510V590Q955 687 900.5 748.5Q846 810 700 810ZM700 710Q750 710 781 702.5Q812 695 828 680Q844 665 849.5 642.5Q855 620 855 590V510Q855 480 849.5 457.5Q844 435 828 420Q812 405 781 397.5Q750 390 700 390Q650 390 619 397.5Q588 405 572 420Q556 435 550.5 457.5Q545 480 545 510V590Q545 620 550.5 642.5Q556 665 572 680Q588 695 619 702.5Q650 710 700 710ZM1050 800V300H1140L1145 380Q1152 343 1195 316.5Q1238 290 1330 290Q1442 290 1496 344Q1550 398 1550 510V800H1450V540Q1450 450 1416 420Q1382 390 1300 390Q1251 390 1221.5 399.5Q1192 409 1176 427.5Q1160 446 1155 474.5Q1150 503 1150 540V800ZM1950 700V800H1800Q1725 800 1687.5 762.5Q1650 725 1650 650V310L1670 200H1750V300H1950V400H1750V650Q1750 680 1764 690Q1778 700 1800 700ZM2000 600V500H2200V600ZM2760 650Q2760 725 2697 767.5Q2634 810 2500 810Q2358 810 2304 773.5Q2250 737 2250 670V640H2350V660Q2350 675 2355 684.5Q2360 694 2376 700Q2392 706 2421.5 708Q2451 710 2500 710Q2597 710 2628.5 700Q2660 690 2660 660Q2660 630 2617.5 618.5Q2575 607 2500 600Q2425 593 2375 581Q2325 569 2295 551.5Q2265 534 2252.5 509Q2240 484 2240 450Q2240 375 2303 332.5Q2366 290 2500 290Q2642 290 2696 326.5Q2750 363 2750 430V460H2650V440Q2650 425 2645 415.5Q2640 406 2624 400Q2608 394 2578.5 392Q2549 390 2500 390Q2403 390 2371.5 400Q2340 410 2340 440Q2340 470 2382.5 481.5Q2425 493 2500 500Q2575 507 2625 519Q2675 531 2705 548.5Q2735 566 2747.5 591Q2760 616 2760 650ZM3100 710Q3149 710 3178.5 708Q3208 706 3224 701.5Q3240 697 3245 689Q3250 681 3250 670V650H3350V670Q3350 737 3296 773.5Q3242 810 3100 810Q2966 810 2908 758.5Q2850 707 2850 610V490Q2850 393 2908 341.5Q2966 290 3100 290Q3234 290 3292 341.5Q3350 393 3350 490V600H2950V610Q2950 640 2955 659.5Q2960 679 2976 690Q2992 701 3021.5 705.5Q3051 710 3100 710ZM2950 490V500H3250V490Q3250 460 3245 440.5Q3240 421 3224 410Q3208 399 3178.5 394.5Q3149 390 3100 390Q3051 390 3021.5 394.5Q2992 399 2976 410Q2960 421 2955 440.5Q2950 460 2950 490ZM3450 800V100H3550V800ZM3900 710Q3949 710 3978.5 708Q4008 706 4024 701.5Q4040 697 4045 689Q4050 681 4050 670V650H4150V670Q4150 737 4096 773.5Q4042 810 3900 810Q3766 810 3708 758.5Q3650 707 3650 610V490Q3650 393 3708 341.5Q3766 290 3900 290Q4034 290 4092 341.5Q4150 393 4150 490V600H3750V610Q3750 640 3755 659.5Q3760 679 3776 690Q3792 701 3821.5 705.5Q3851 710 3900 710ZM3750 490V500H4050V490Q4050 460 4045 440.5Q4040 421 4024 410Q4008 399 3978.5 394.5Q3949 390 3900 390Q3851 390 3821.5 394.5Q3792 399 3776 410Q3760 421 3755 440.5Q3750 460 3750 490ZM4750 670Q4750 737 4696 773.5Q4642 810 4500 810Q4366 810 4308 758.5Q4250 707 4250 610V490Q4250 393 4308 341.5Q4366 290 4500 290Q4642 290 4696 326.5Q4750 363 4750 430V475H4650V440Q4650 426 4645 416.5Q4640 407 4624 401Q4608 395 4578.5 392.5Q4549 390 4500 390Q4451 390 4421.5 394.5Q4392 399 4376 410Q4360 421 4355 440.5Q4350 460 4350 490V610Q4350 640 4355 659.5Q4360 679 4376 690Q4392 701 4421.5 705.5Q4451 710 4500 710Q4549 710 4578.5 707.5Q4608 705 4624 699Q4640 693 4645 683.5Q4650 674 4650 660V625H4750ZM5150 700V800H5000Q4925 800 4887.5 762.5Q4850 725 4850 650V310L4870 200H4950V300H5150V400H4950V650Q4950 680 4964 690Q4978 700 5000 700ZM5500 810Q5354 810 5299.5 748.5Q5245 687 5245 590V510Q5245 413 5299.5 351.5Q5354 290 5500 290Q5646 290 5700.5 351.5Q5755 413 5755 510V590Q5755 687 5700.5 748.5Q5646 810 5500 810ZM5500 710Q5550 710 5581 702.5Q5612 695 5628 680Q5644 665 5649.5 642.5Q5655 620 5655 590V510Q5655 480 5649.5 457.5Q5644 435 5628 420Q5612 405 5581 397.5Q5550 390 5500 390Q5450 390 5419 397.5Q5388 405 5372 420Q5356 435 5350.5 457.5Q5345 480 5345 510V590Q5345 620 5350.5 642.5Q5356 665 5372 680Q5388 695 5419 702.5Q5450 710 5500 710ZM5850 800V300H5940L5950 380Q5957 343 5998.5 321.5Q6040 300 6130 300H6200V400H6100Q6051 400 6021.5 408Q5992 416 5976 432.5Q5960 449 5955 476Q5950 503 5950 540V800Z"/></svg></h1><span id="version"></span>
+      <h1 title="font-selector"><svg class="logo" viewBox="0 100 6200 710" role="img" aria-label="font-selector"><path fill="currentColor" d="M25 600V500H57L50 450V250Q50 183 91.5 141.5Q133 100 200 100H400V200H200Q178 200 164 210Q150 220 150 250V500H375V600H150V800H50V650L57 600ZM700 810Q554 810 499.5 748.5Q445 687 445 590V510Q445 413 499.5 351.5Q554 290 700 290Q846 290 900.5 351.5Q955 413 955 510V590Q955 687 900.5 748.5Q846 810 700 810ZM700 710Q750 710 781 702.5Q812 695 828 680Q844 665 849.5 642.5Q855 620 855 590V510Q855 480 849.5 457.5Q844 435 828 420Q812 405 781 397.5Q750 390 700 390Q650 390 619 397.5Q588 405 572 420Q556 435 550.5 457.5Q545 480 545 510V590Q545 620 550.5 642.5Q556 665 572 680Q588 695 619 702.5Q650 710 700 710ZM1050 800V300H1140L1145 380Q1152 343 1195 316.5Q1238 290 1330 290Q1442 290 1496 344Q1550 398 1550 510V800H1450V540Q1450 450 1416 420Q1382 390 1300 390Q1251 390 1221.5 399.5Q1192 409 1176 427.5Q1160 446 1155 474.5Q1150 503 1150 540V800ZM1950 700V800H1800Q1725 800 1687.5 762.5Q1650 725 1650 650V310L1670 200H1750V300H1950V400H1750V650Q1750 680 1764 690Q1778 700 1800 700ZM2000 600V500H2200V600ZM2760 650Q2760 725 2697 767.5Q2634 810 2500 810Q2358 810 2304 773.5Q2250 737 2250 670V640H2350V660Q2350 675 2355 684.5Q2360 694 2376 700Q2392 706 2421.5 708Q2451 710 2500 710Q2597 710 2628.5 700Q2660 690 2660 660Q2660 630 2617.5 618.5Q2575 607 2500 600Q2425 593 2375 581Q2325 569 2295 551.5Q2265 534 2252.5 509Q2240 484 2240 450Q2240 375 2303 332.5Q2366 290 2500 290Q2642 290 2696 326.5Q2750 363 2750 430V460H2650V440Q2650 425 2645 415.5Q2640 406 2624 400Q2608 394 2578.5 392Q2549 390 2500 390Q2403 390 2371.5 400Q2340 410 2340 440Q2340 470 2382.5 481.5Q2425 493 2500 500Q2575 507 2625 519Q2675 531 2705 548.5Q2735 566 2747.5 591Q2760 616 2760 650ZM3100 710Q3149 710 3178.5 708Q3208 706 3224 701.5Q3240 697 3245 689Q3250 681 3250 670V650H3350V670Q3350 737 3296 773.5Q3242 810 3100 810Q2966 810 2908 758.5Q2850 707 2850 610V490Q2850 393 2908 341.5Q2966 290 3100 290Q3234 290 3292 341.5Q3350 393 3350 490V600H2950V610Q2950 640 2955 659.5Q2960 679 2976 690Q2992 701 3021.5 705.5Q3051 710 3100 710ZM2950 490V500H3250V490Q3250 460 3245 440.5Q3240 421 3224 410Q3208 399 3178.5 394.5Q3149 390 3100 390Q3051 390 3021.5 394.5Q2992 399 2976 410Q2960 421 2955 440.5Q2950 460 2950 490ZM3450 800V100H3550V800ZM3900 710Q3949 710 3978.5 708Q4008 706 4024 701.5Q4040 697 4045 689Q4050 681 4050 670V650H4150V670Q4150 737 4096 773.5Q4042 810 3900 810Q3766 810 3708 758.5Q3650 707 3650 610V490Q3650 393 3708 341.5Q3766 290 3900 290Q4034 290 4092 341.5Q4150 393 4150 490V600H3750V610Q3750 640 3755 659.5Q3760 679 3776 690Q3792 701 3821.5 705.5Q3851 710 3900 710ZM3750 490V500H4050V490Q4050 460 4045 440.5Q4040 421 4024 410Q4008 399 3978.5 394.5Q3949 390 3900 390Q3851 390 3821.5 394.5Q3792 399 3776 410Q3760 421 3755 440.5Q3750 460 3750 490ZM4750 670Q4750 737 4696 773.5Q4642 810 4500 810Q4366 810 4308 758.5Q4250 707 4250 610V490Q4250 393 4308 341.5Q4366 290 4500 290Q4642 290 4696 326.5Q4750 363 4750 430V475H4650V440Q4650 426 4645 416.5Q4640 407 4624 401Q4608 395 4578.5 392.5Q4549 390 4500 390Q4451 390 4421.5 394.5Q4392 399 4376 410Q4360 421 4355 440.5Q4350 460 4350 490V610Q4350 640 4355 659.5Q4360 679 4376 690Q4392 701 4421.5 705.5Q4451 710 4500 710Q4549 710 4578.5 707.5Q4608 705 4624 699Q4640 693 4645 683.5Q4650 674 4650 660V625H4750ZM5150 700V800H5000Q4925 800 4887.5 762.5Q4850 725 4850 650V310L4870 200H4950V300H5150V400H4950V650Q4950 680 4964 690Q4978 700 5000 700ZM5500 810Q5354 810 5299.5 748.5Q5245 687 5245 590V510Q5245 413 5299.5 351.5Q5354 290 5500 290Q5646 290 5700.5 351.5Q5755 413 5755 510V590Q5755 687 5700.5 748.5Q5646 810 5500 810ZM5500 710Q5550 710 5581 702.5Q5612 695 5628 680Q5644 665 5649.5 642.5Q5655 620 5655 590V510Q5655 480 5649.5 457.5Q5644 435 5628 420Q5612 405 5581 397.5Q5550 390 5500 390Q5450 390 5419 397.5Q5388 405 5372 420Q5356 435 5350.5 457.5Q5345 480 5345 510V590Q5345 620 5350.5 642.5Q5356 665 5372 680Q5388 695 5419 702.5Q5450 710 5500 710ZM5850 800V300H5940L5950 380Q5957 343 5998.5 321.5Q6040 300 6130 300H6200V400H6100Q6051 400 6021.5 408Q5992 416 5976 432.5Q5960 449 5955 476Q5950 503 5950 540V800Z"/></svg></h1><span id="version"></span><button id="theme" title="Mode sombre / clair"></button>
       <nav class="tabs">
         <button data-tab="comp" class="on">Select</button>
         <button data-tab="fav">Fav<span class="count" id="favcount"></span></button>
@@ -395,10 +427,12 @@ window.ajouterFontes = function(src){
 <script>
 "use strict";
 // version de font-selector : incrémenter à chaque modification
-const VERSION = '1.2.2';
+const VERSION = '1.3.1';
 /* ---------- icônes SVG (iconsvg.xyz : trait 2, bouts arrondis) ----------
    Clé = nom du fichier d'origine ; chaque <svg> porte data-id="<nom>.svg". */
 const ICONES = {
+  'moon': '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  'sun': '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
   'refresh': '<path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>',
   'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   'lock': '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -632,12 +666,15 @@ function setFamily(r, famId, pref){
   const w = s && s.axes && s.axes.find(a => a.tag === 'wght');   // fonte variable : on règle l'axe de graisse
   if(w) r.axes.wght = Math.min(w.max, Math.max(w.min, cible));
 }
-const randomFam = emp => { const l = famActives().filter(f => !emp || f.empattement === emp); return l.length ? l[Math.floor(Math.random() * l.length)].id : null; };
+const randomFam = (emp, ok = () => true) => { const l = famActives().filter(f => (!emp || f.empattement === emp) && ok(f)); return l.length ? l[Math.floor(Math.random() * l.length)].id : null; };
 function defaults(){
   // par défaut : Titre, Texte et Légende (la légende donne la source du texte, dans la fonte du texte)
-  const texte = randomFam('sans') || randomFam();
+  // texte : pas de monospace, ni incise, scripte ou expressive
+  const courant = f => !f.mono && !/mono|code|courier|ocr|typewriter/i.test(f.nom) && f.texte !== false && !['1','2','6'].includes(catNum(f.classement)[0]);
+  const texte = randomFam('sans', courant) || randomFam('sans') || randomFam();
   const r = [mkRole(PRESETS[0], randomFam('serif') || randomFam()), mkRole(PRESETS[2], texte), mkRole(PRESETS[3], texte)];
-  return {roles:r, actif:r[0].id, texte:'fr-typo', fond:'#ffffff', encre:'#111111', gap:28, et:true,
+  const sombre = document.documentElement.dataset.theme === 'dark';   // première visite en mode sombre : aperçu sombre
+  return {roles:r, actif:r[0].id, texte:'fr-typo', fond:sombre ? '#111111' : '#ffffff', encre:sombre ? '#ffffff' : '#111111', gap:28, et:true,
           filtres:{q:'', emp:'tous', lic:'tous', cat:''}, favoris:[], eleve:'', sourcesOn:[...ACTIVES]};
 }
 let S = load();
@@ -1339,6 +1376,14 @@ resoudreTout(false);
 S.roles.forEach(r => { if(r.fam && !BYID[r.fam] && !SOURCES_WEB.length) setFamily(r, randomFam()); });
 if(!S.roles.length){ const d = defaults(); S.roles = d.roles; S.actif = d.actif; }
 document.getElementById('version').textContent = 'v' + VERSION;
+// mode sombre / clair (mémorisé ; sinon réglage du système)
+const majTheme = () => { const sombre = document.documentElement.dataset.theme === 'dark';
+  $('#theme').innerHTML = ico(sombre ? 'sun' : 'moon'); $('#theme').title = sombre ? 'Mode clair' : 'Mode sombre'; };
+$('#theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t; try { localStorage.setItem('font-selector.theme', t); } catch(e){} majTheme();
+  $('#b-invert').click();   // l'aperçu suit : Fond et Encre inversés
+};
+majTheme();
 document.querySelectorAll('[data-ico]').forEach(b => b.innerHTML = ico(b.dataset.ico));   // icônes des boutons fixes
 if(/^https?:/.test(location.protocol)){   // page consultée en ligne : proposer le téléchargement
   $('#dl').hidden = false;
